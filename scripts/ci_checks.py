@@ -52,6 +52,9 @@ check(b["grade_beta"] in ("normal", "unfused", "cyst"), f"grade model gives a gr
 # 3. updater logic (no network)
 check(updater._vt("0.10.0") > updater._vt("0.9.3") and updater._vt("v1.2") == (1, 2, 0), "version comparison")
 check(isinstance(updater.BASE, int) and updater.BASE >= 1, f"installation generation BASE = {updater.BASE}")
+check(updater.install_folder() is None and updater.apply_pending() is None, "a dev/CI copy is never updated automatically")
+from kidneycyst import gui
+check(callable(gui.main), "app start (gui.main) installs a waiting update first")
 
 # 4. web pages and their static files
 static = Path(kidneycyst.__file__).parent / "static"

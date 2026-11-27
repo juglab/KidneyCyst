@@ -22,7 +22,7 @@ jobs:
       - name: Tag, version and notes must agree; write version.json
         run: |
           .venv/bin/python -I - <<'PY'
-          import json, os, re, sys, pathlib
+          import hashlib, json, os, re, sys, pathlib
           import kidneycyst, kidneycyst.updater as U
           tag = os.environ["GITHUB_REF_NAME"].lstrip("v")
           v = kidneycyst.__version__
@@ -34,7 +34,9 @@ jobs:
               sys.exit(f"CHANGELOG.md has no section '## {v}'")
           notes = m.group(1).strip()
           pathlib.Path("notes.md").write_text(notes, encoding="utf-8")
-          json.dump(dict(version=v, wheel=f"kidneycyst-{v}-py3-none-any.whl", base=U.BASE, notes=notes),
+          wheel = f"kidneycyst-{v}-py3-none-any.whl"
+          sha = hashlib.sha256(pathlib.Path("dist", wheel).read_bytes()).hexdigest()
+          json.dump(dict(version=v, wheel=wheel, sha256=sha, base=U.BASE, notes=notes),
                     open("dist/version.json", "w"), indent=1)
           print(open("dist/version.json").read())
           PY

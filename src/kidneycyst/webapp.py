@@ -713,7 +713,9 @@ class H(BaseHTTPRequestHandler):
                         SERVER["restarting"] = True
                         UP.restart(SERVER["port"], TOKEN, SERVER["srv"].server_close, _save_session)
                     return self._json(st)
-                return self._json(UP.check(force=bool(b.get("force"))))
+                if "auto" in b:
+                    UP.set_auto(bool(b["auto"]))
+                return self._json(UP.check(force=bool(b.get("force")), consume=not b.get("peek")))
             if p == "/api/gpu-install":
                 from . import remote_gpu as RG
                 if b.get("start"):
@@ -964,6 +966,8 @@ def main():
     if len(sys.argv) > 1 and Path(sys.argv[1]).is_dir():        # optional: start with a folder
         H._set_folder(None, sys.argv[1])
     threading.Thread(target=_watchdog, daemon=True).start()
+    from . import updater as _up
+    threading.Thread(target=_up.background, daemon=True).start()     # automatic updates: download only (see updater)
     from . import cli as _cli
     threading.Thread(target=_cli.preload_model, daemon=True).start()   # model ready before the user clicks Run
     if not os.environ.get("KIDNEYCYST_NO_BROWSER"):

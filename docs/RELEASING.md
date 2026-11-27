@@ -4,10 +4,12 @@
 
 | What changed | What users need | How |
 |---|---|---|
-| App code only (pages, report, measurements, bug fixes) | Nothing: the start page offers **Update now** | Tag a release (below) |
+| App code only (pages, report, measurements, bug fixes) | Nothing: downloaded in the background, installed at the next start (or **Install now** / **Update now** on the start page) | Tag a release (below) |
 | Python packages, PyTorch, or the model | A new installation download (zip) | Raise `BASE` in `src/kidneycyst/updater.py`, tag a release, build the zips, upload them |
 
 When `BASE` is higher than the user's installation, the app says that a new download is needed instead of updating.
+
+Automatic updates (on by default; Help → About → *Install updates automatically*): the running app downloads the new wheel into `<install>/app/pending/` (checked against `sha256` in `version.json`), and the next start installs it before the server starts, checks it imports, and undoes it on failure. A version that failed is not downloaded again. The start page then says "KidneyCyst was updated to X" once.
 
 ## Version numbers
 

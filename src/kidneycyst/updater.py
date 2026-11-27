@@ -6,14 +6,19 @@ A release (tag vX.Y.Z on github.com/juglab/KidneyCyst) carries two files, made b
 "base" is the installation generation: Python packages, PyTorch and the model. It is BASE below. A release whose base
 is newer than the installed one cannot be applied here ("download the new installation" instead).
 
-Update steps (only for a real installation, never for a dev copy or a test server):
-  1. download the wheel into <install>/app/  (the previous wheel moves to <install>/app/previous/)
-  2. install it with the bundled uv, --no-deps (PyTorch and the rest stay as they are)
-  3. check in a fresh Python that the new version imports; if not, put the previous wheel back
-  4. restart the app on the same port and token; the open page reloads by itself
+Two ways in (only for a real installation, never for a dev copy or a test server):
+  automatic (default, setting "auto" in ~/.kidneycyst/update_settings.json):
+    background(): while the app runs, the new wheel is downloaded into <install>/app/pending/ (nothing changes yet)
+    apply_pending(): the next time the app starts, before any page is served, it is installed and checked;
+                     the start page then says "Updated to X". A failed install is undone and that version is not retried.
+  "Update now" button: start() downloads, installs and restarts at once (the open page reloads by itself).
+Installing: the previous wheel moves to <install>/app/previous/, the bundled uv installs the new one with --no-deps
+(PyTorch and the rest stay as they are), a fresh Python checks that it imports, and on failure the previous wheel is
+put back. A release whose base is newer than BASE is never installed here.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -33,6 +38,35 @@ MANIFEST_URL = os.environ.get("KIDNEYCYST_UPDATE_URL") or f"https://github.com/{
 CHECK_EVERY_S = 24 * 3600
 
 STATE = dict(running=False, done=False, ok=False, step="", error="", version="")
+
+
+def _home_file(name: str) -> Path:
+    d = Path.home() / ".kidneycyst"
+    d.mkdir(exist_ok=True)
+    return d / name
+
+
+def _read(name: str) -> dict:
+    try:
+        v = json.loads(_home_file(name).read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except Exception:
+        return {}
+
+
+def _write(name: str, d: dict):
+    try:
+        _home_file(name).write_text(json.dumps(d, indent=1), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def auto_enabled() -> bool:
+    return bool(_read("update_settings.json").get("auto", True))
+
+
+def set_auto(on: bool):
+    _write("update_settings.json", dict(_read("update_settings.json"), auto=bool(on)))
 
 
 def _vt(v: str) -> tuple:
@@ -65,9 +99,7 @@ def _uv(f: Path) -> Path | None:
 
 
 def _cache_file() -> Path:
-    d = Path.home() / ".kidneycyst"
-    d.mkdir(exist_ok=True)
-    return d / "update_check.json"
+    return _home_file("update_check.json")
 
 
 def _fetch_manifest(timeout: float = 4.0) -> dict:
@@ -79,10 +111,16 @@ def _fetch_manifest(timeout: float = 4.0) -> dict:
     return m
 
 
-def check(force: bool = False) -> dict:
+def check(force: bool = False, consume: bool = True) -> dict:
     """What the app shows. Never raises; offline = nothing to show. Asks GitHub at most once a day."""
-    res = dict(current=__version__, managed=install_folder() is not None, latest="", available=False,
-               needs_download=False, notes="", error="")
+    f = install_folder()
+    res = dict(current=__version__, managed=f is not None, latest="", available=False, needs_download=False, notes="",
+               error="", auto=auto_enabled(), pending=_pending_version(f) if f else "", last=None)
+    last = _read("update_last.json")
+    if last and not last.get("shown"):              # "Updated to X" / "the update to X was undone": shown once
+        res["last"] = {k: last.get(k, "") for k in ("ok", "from", "to", "error", "notes")}
+        if consume:
+            _write("update_last.json", dict(last, shown=True))
     m = None
     cf = _cache_file()
     try:
@@ -147,44 +185,137 @@ def start(job_running: bool) -> dict:
     return dict(ok=True)
 
 
-def _update(f: Path):
+def _usable(m: dict) -> bool:
+    return int(m.get("base", BASE)) <= BASE and _vt(str(m["version"])) > _vt(__version__)
+
+
+def _download(m: dict, dest: Path) -> Path:
+    """The release wheel into dest/, checked against the sha256 in version.json when the release gives one."""
+    dest.mkdir(parents=True, exist_ok=True)
+    tmp = dest / (m["wheel"] + ".part")
+    h = hashlib.sha256()
+    req = urllib.request.Request(_wheel_url(m), headers={"User-Agent": f"KidneyCyst/{__version__}"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as o:
+            for chunk in iter(lambda: r.read(1 << 16), b""):
+                h.update(chunk)
+                o.write(chunk)
+        if m.get("sha256") and h.hexdigest() != m["sha256"]:
+            raise RuntimeError("the downloaded file is damaged (checksum does not match)")
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    out = dest / m["wheel"]
+    os.replace(tmp, out)
+    return out
+
+
+def _install(f: Path, wheel: Path, version: str):
+    """Install wheel (anywhere) as the program; on any failure put the previous wheel back and raise."""
     app, prev = f / "app", f / "app" / "previous"
-    old = sorted(app.glob("kidneycyst-*.whl"))
+    new = app / wheel.name
+    old = [w for w in sorted(app.glob("kidneycyst-*.whl")) if w.name != new.name]
+    prev.mkdir(exist_ok=True)
+    for w in prev.glob("*.whl"):
+        w.unlink()
+    for w in old:
+        shutil.move(str(w), str(prev / w.name))
+    if wheel.resolve() != new.resolve():
+        os.replace(wheel, new)
+    try:
+        _pip(f, new)
+        STATE["step"] = "Checking the new version…"
+        got = _installed_version(sys.executable)
+        if _vt(got) != _vt(version):
+            raise RuntimeError(f"installed version reports {got}")
+    except Exception as e:                           # roll back to the wheel that was working
+        STATE["step"] = "The new version did not work. Putting the previous version back…"
+        back = sorted(prev.glob("*.whl"))
+        if back:
+            _pip(f, back[-1])
+            new.unlink(missing_ok=True)
+            shutil.move(str(back[-1]), str(app / back[-1].name))
+        raise RuntimeError(f"The update to {version} failed and was undone ({e}). KidneyCyst {__version__} "
+                           f"is still installed.") from e
+    shutil.rmtree(app / "pending", ignore_errors=True)       # whatever was waiting is now older or the same
+
+
+def _pending_dir(f: Path) -> Path:
+    return f / "app" / "pending"
+
+
+def _pending_version(f: Path) -> str:
+    try:
+        m = json.loads((_pending_dir(f) / "version.json").read_text(encoding="utf-8"))
+        return str(m["version"]) if (_pending_dir(f) / m["wheel"]).exists() and _usable(m) else ""
+    except Exception:
+        return ""
+
+
+def background(job_running=lambda: False):
+    """Automatic updates, part 1 (runs in the app): download a newer release into app/pending/. Installs nothing."""
+    f = install_folder()
+    if f is None:
+        return
+    time.sleep(20)                                   # let the app start first
+    while True:
+        try:
+            if auto_enabled():
+                c = check()
+                bad = _read("update_last.json")
+                if (c["available"] and not c["needs_download"] and c["latest"] != c["pending"]
+                        and not (bad.get("ok") is False and bad.get("to") == c["latest"])):   # never retry a failed one
+                    m = _fetch_manifest(timeout=15)
+                    if _usable(m):
+                        pend = _pending_dir(f)
+                        shutil.rmtree(pend, ignore_errors=True)
+                        _download(m, pend)
+                        (pend / "version.json").write_text(json.dumps(m), encoding="utf-8")
+        except Exception:
+            pass                                     # offline or GitHub unreachable: try again later, say nothing
+        time.sleep(CHECK_EVERY_S)
+
+
+def apply_pending() -> dict | None:
+    """Automatic updates, part 2: called when the app starts, before the web server. Returns what happened, or None."""
+    f = install_folder()
+    if f is None or not auto_enabled():
+        return None
+    pend = _pending_dir(f)
+    try:
+        m = json.loads((pend / "version.json").read_text(encoding="utf-8"))
+        wheel = pend / m["wheel"]
+        if not wheel.exists() or not _usable(m):
+            raise FileNotFoundError
+    except Exception:
+        shutil.rmtree(pend, ignore_errors=True) if pend.exists() else None
+        return None
+    res = dict(ok=True, to=str(m["version"]), notes=str(m.get("notes", ""))[:2000], error="", t=time.time(), shown=False)
+    res["from"] = __version__
+    try:
+        _install(f, wheel, str(m["version"]))
+    except Exception as e:
+        res.update(ok=False, error=str(e))
+        shutil.rmtree(pend, ignore_errors=True)
+    _write("update_last.json", res)
+    return res
+
+
+def _update(f: Path):
+    app = f / "app"
     try:
         m = _fetch_manifest(timeout=15)
         if int(m.get("base", BASE)) > BASE:
             raise RuntimeError("This version needs a new download of the installation.")
         if _vt(str(m["version"])) <= _vt(__version__):
             raise RuntimeError(f"KidneyCyst {__version__} is already the newest version.")
-        STATE["step"] = f"Downloading KidneyCyst {m['version']}…"
-        tmp = app / (m["wheel"] + ".part")
-        req = urllib.request.Request(_wheel_url(m), headers={"User-Agent": f"KidneyCyst/{__version__}"})
-        with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as o:
-            shutil.copyfileobj(r, o)
-        new = app / m["wheel"]
+        if _pending_version(f) == str(m["version"]):
+            new = _pending_dir(f) / m["wheel"]        # already downloaded in the background
+        else:
+            STATE["step"] = f"Downloading KidneyCyst {m['version']}…"
+            new = _download(m, app)
         STATE["step"] = "Installing…"
-        prev.mkdir(exist_ok=True)
-        for w in prev.glob("*.whl"):
-            w.unlink()
-        for w in old:
-            if w.name != new.name:
-                shutil.move(str(w), str(prev / w.name))
-        os.replace(tmp, new)
-        try:
-            _pip(f, new)
-            STATE["step"] = "Checking the new version…"
-            got = _installed_version(sys.executable)
-            if _vt(got) != _vt(str(m["version"])):
-                raise RuntimeError(f"installed version reports {got}")
-        except Exception as e:                       # roll back to the wheel that was working
-            STATE["step"] = "The new version did not work. Putting the previous version back…"
-            back = sorted(prev.glob("*.whl"))
-            if back:
-                _pip(f, back[-1])
-                new.unlink(missing_ok=True)
-                shutil.move(str(back[-1]), str(app / back[-1].name))
-            raise RuntimeError(f"The update to {m['version']} failed and was undone ({e}). KidneyCyst {__version__} "
-                               f"is still installed.") from e
+        _install(f, new, str(m["version"]))
         STATE.update(ok=True, version=str(m["version"]), step=f"KidneyCyst {m['version']} installed. Restarting…")
     except Exception as e:
         for t in app.glob("*.part"):

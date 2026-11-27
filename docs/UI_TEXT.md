@@ -392,7 +392,13 @@
 `help.net.title` Data & network
 `help.net.1` Image analysis runs locally. The interface is served at 127.0.0.1 on this computer; KidneyCyst does not upload images, outlines or results.
 `help.net.2` An internet connection is required during installation to download Python, PyTorch and dependencies. Optional QuPath integration downloads paquo and JPype and, if needed, QuPath from GitHub.
-`help.net.3` The application does not perform update checks or send telemetry or crash reports. Model weights are bundled with the installation.
+`help.net.3` Once a day the application asks GitHub (github.com/juglab/KidneyCyst) whether a newer version exists. With automatic updates on (the default, see About), a newer version is downloaded in the background and installed the next time KidneyCyst starts. No images, results or personal data are sent. The application sends no telemetry or crash reports. Model weights are bundled with the installation.
+
+`help.about.auto` Install updates automatically. *(Hint:)* A new version is downloaded in the background and installed the next time KidneyCyst starts. Every run records the version it was made with. Turn this off to keep one version during a study; the start page still says when a new version exists.
+
+`start.upd.pending` **KidneyCyst {new}** is downloaded and will be installed the next time you start KidneyCyst. You have {current}. *(Buttons: What's new · Install now)*
+
+`start.upd.done` KidneyCyst was updated to **{new}** (from {old}). *(Buttons: What's new · ✕)*
 `help.net.4` Analysis results are saved in the _kidneycyst folder beside the input folder. Application logs are saved in the installation folder.
 
 ### Report a problem
