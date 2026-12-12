@@ -20,16 +20,11 @@
  <div class="donebox" id="doneBox" hidden><span class="ic ok" style="--i:url(/static/icons/check.svg)"></span><span id="doneText"></span>
   <button class="secondary" id="again"><span class="ic" style="--i:url(/static/icons/run-again.svg)"></span>Run again…</button></div>
  <div id="startBox">
-  <div class="pxrow"><label for="modelSel">Model</label><select id="modelSel">
-   <option value="kc009">KC009: 3 models, accuracy measured (recommended)</option>
-   <option value="kc014-all">KC014: one all-data model, trained on data v1, no measured accuracy</option></select></div>
-  <div class="calib warn" id="modelNote" hidden></div>
   <div class="pxrow"><label for="pxIn">Pixel size (µm/pixel)</label><input type="text" id="pxIn" inputmode="decimal" size="8" placeholder="from TIFF">
    <span class="mut">Leave empty to use the TIFF metadata. A value here is used for all images.</span></div>
   <div class="where"><span class="ic" style="--i:url(/static/icons/run-detection.svg)"></span><span id="device"></span><button id="whereBtn"><span class="ic" style="--i:url(/static/icons/settings.svg)"></span>Change where detection runs</button></div>
   <div class="preload" id="preload" hidden><span class="progress small"><div id="preBar"></div></span><span id="preTxt"></span></div>
-  <div class="row"><button class="primary big" id="start" disabled><span class="ic" style="--i:url(/static/icons/run-detection.svg)"></span>Run detection</button>
-   <label><input type="checkbox" id="fast"> Fast mode (1 model instead of 3)</label></div>
+  <div class="row"><button class="primary big" id="start" disabled><span class="ic" style="--i:url(/static/icons/run-detection.svg)"></span>Run detection</button></div>
  </div>
  <div id="runBox" hidden>
   <div class="runline"><div class="progress" id="bar"><div></div></div><span class="pct" id="pct"></span><button class="quiet" id="cancel"><span class="ic" style="--i:url(/static/icons/cancel.svg)"></span>Cancel</button></div>
@@ -155,15 +150,7 @@ async function preloadPoll(){const j=await api('/api/job');const L=j.load||{};co
  if(L.done){box.hidden=false;$('preBar').style.width='100%';$('preTxt').textContent='Model ready.';return}
  box.hidden=false;$('preBar').style.width=(L.n?100*Math.max(L.k-1,0)/L.n:3)+'%';
  $('preTxt').textContent=L.n?`Preparing the model: ${L.text} (step ${L.k} of ${L.n})`:'Preparing the model…';setTimeout(preloadPoll,700)}
-function modelUI(){const m=(GPU.models||[]).find(x=>x.id==='kc014-all');const o=$('modelSel').querySelector('option[value="kc014-all"]');
- const ok=!GPU.models||(!!m&&(m.available_here||GPU.enabled));   // unknown until settings load: never reset a choice early
- o.disabled=!ok;o.textContent='KC014: one all-data model, trained on data v1, no measured accuracy'+(ok?'':' (not in this installation)');
- if(!ok&&$('modelSel').value!=='kc009')$('modelSel').value='kc009';
- const k=$('modelSel').value==='kc014-all';$('modelNote').hidden=!k;
- if(k)$('modelNote').textContent=`KC014 was ${m?m.note:'trained on all data v1; no measured accuracy'}. Results record which model was used.`;
- $('fast').disabled=k;if(k)$('fast').checked=false;$('fast').parentElement.classList.toggle('mut',k)}
-$('modelSel').onchange=modelUI;
-async function whereLine(){GPU=await api('/api/gpu-settings',{});modelUI();
+async function whereLine(){GPU=await api('/api/gpu-settings',{});
  const part=((GPU.slurm_options||'').match(/--partition[= ](\S+)/)||[])[1];
  $('device').textContent=!GPU.enabled?GPU.here:GPU.slurm?`Detection runs as a job on ${GPU.host}`+(part?` (partition ${part}).`:'.')
   :`Detection runs on ${GPU.host}`+(GPU.info&&GPU.info.device_name?` (${GPU.info.device_name}).`:'.')}
@@ -215,9 +202,9 @@ $('gSave').onclick=async()=>{const remote=document.querySelector('input[name=whe
 function pxVal(){return $('pxIn').value.trim().replace(',','.')}
 $('start').onclick=async()=>{$('err2').textContent='';
  const px=pxVal();if(px&&!(+px>0.01&&+px<100)){$('err2').textContent='Enter a pixel size between 0.01 and 100 µm, or leave the field empty.';return}
- let r=await api('/api/run',{fast:$('fast').checked,model:$('modelSel').value,pixel_size:px?+px:null});
+ let r=await api('/api/run',{pixel_size:px?+px:null});
  if(r.needs_confirm){const ok=await modal('Run detection again?','This run has reviewed results. A new run will archive the existing results in a <i>replaced_…</i> folder. Previous review decisions will not be included in the new results.',
-   [['Keep current results',false],['Run again',true,'primary']]);if(!ok)return;r=await api('/api/run',{fast:$('fast').checked,model:$('modelSel').value,force:true,pixel_size:px?+px:null})}
+   [['Keep current results',false],['Run again',true,'primary']]);if(!ok)return;r=await api('/api/run',{force:true,pixel_size:px?+px:null})}
  if(r.error){$('err2').textContent=r.error;return}
  if(r.ok===false){$('err2').textContent='A detection is already running.';return}
  follow()};
@@ -245,7 +232,7 @@ async function poll(){const j=await api('/api/job');const bar=$('bar');
  if(!j.running){clearInterval(polling);running=false;$('start').disabled=false;$('cancel').hidden=true;
   if(j.phase==='error'){$('statusLine').textContent='Detection stopped.';$('err2').textContent=(j.cancelled?'':'Detection failed. ')+j.error+(j.cancelled?'':' See Processing details for diagnostic information.');
    if(j.where&&!j.cancelled){const ok=await modal(`Detection on ${j.where} did not finish`,esc(j.error)+'<br><br>Run detection on this computer instead? It is slower without a graphics card.',[['Not now',false],['Run on this computer',true,'primary']]);
-    if(ok){$('err2').textContent='';const px=pxVal();await api('/api/run',{fast:$('fast').checked,model:$('modelSel').value,force:true,pixel_size:px?+px:null,local:true});follow();return}}}
+    if(ok){$('err2').textContent='';const px=pxVal();await api('/api/run',{force:true,pixel_size:px?+px:null,local:true});follow();return}}}
   else{bar.className='progress';bar.firstChild.style.width='100%';
    $('statusLine').innerHTML=j.cancelled?`Detection cancelled. Processed ${j.i} of ${j.n} images.`:`<span class="ok">Detection complete.</span> Duration: ${mins(j.elapsed)}.`}
   const i=await api('/api/run-info');header(i);showSummary(i.summary);if(i.summary&&j.phase!=='error'){$('runBox').hidden=true;$('review').focus()}}}
@@ -273,7 +260,6 @@ $('help').onclick=e=>{e.preventDefault();location.href='/help?t='+T};
  if(!i.open){location.replace('/?t='+T);return}
  header(i);$('start').disabled=!i.folder||!i.n_tiffs;
  if(!i.summary&&i.folder&&!i.n_tiffs)$('err2').textContent='No TIFF images found in this folder or its subfolders.';
- if((i.model||'').startsWith('KC014'))$('modelSel').value='kc014-all';
  await whereLine();showSummary(i.summary);
  if(i.job_here)follow();else if(!i.summary)preloadPoll()})();
 setInterval(()=>api('/api/ping',{}).catch(()=>{}),20000);

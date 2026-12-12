@@ -16,7 +16,7 @@
   <li><b>Open results.</b> The Excel table and report are updated after each review decision. Select <i>Open Excel table</i> to view the measurements.</li>
  </ol>
  <p>Results are saved beside the input folder in <code>&lt;your folder&gt;_kidneycyst</code>. Source images are not modified.</p>
- <p>Processing time depends on the device and image size. Fast mode uses one model instead of the three-model ensemble.</p>
+ <p>Processing time depends on the device and image size.</p>
  <p>Sample identifiers are extracted from Opera/Harmony filenames, such as <code>… Well B07, Field 4.tif</code>. Folder names containing <code>Run5</code> or <code>Plate2</code> provide run and plate identifiers.</p>
  <p>Pixel size is read from TIFF metadata. If unavailable, the app uses 1.19595 µm/pixel and displays a calibration warning. Verify this value before interpreting physical areas; a different value can be entered before running detection.</p>
 </section>
@@ -24,37 +24,38 @@
 <section id="model"><h1>Model &amp; validation</h1>
  <p>KidneyCyst segments the pronephros and measures its area. This version does not detect individual cysts or measure cyst features.</p>
  <table class="kv">
-  <tr><th>Model</th><td id="mVer">KC009-p512-250ep-gfp</td></tr>
-  <tr><th>Method</th><td>nnU-Net v2, trained in 2-D on 512 × 512 pixel patches for 250 epochs. Inference uses sliding windows and mirroring. The default prediction averages three models, each trained with one experimental run held out.</td></tr>
-  <tr><th>Training images</th><td>GFP-channel z-projections of zebrafish larvae at 2 days post-fertilisation, acquired on an Opera Phenix at 1080 × 1080 pixels and 1.196 µm/pixel. Preprocessing uses fixed intensity scaling without per-image normalisation.</td></tr>
-  <tr><th>Training dataset</th><td>686 images from three experimental runs (Runs 2–4), annotated in QuPath by Nikita Toločkovs (Institut Imagine). Blurred images, images without outlines and images with uncertain grades were excluded.</td></tr>
+  <tr><th>Model</th><td id="mVer">KC016-p512-250ep-gfp-alldata</td></tr>
+  <tr><th>Method</th><td>nnU-Net v2, trained in 2-D on 512 × 512 pixel patches for 250 epochs. Inference uses sliding windows and mirroring. One model, trained on all outlined images.</td></tr>
+  <tr><th>Training images</th><td>GFP-channel z-projections of zebrafish larvae at 2 and 3 days post-fertilisation, acquired on an Opera Phenix at 1080 × 1080 pixels and 1.196 µm/pixel. Preprocessing uses fixed intensity scaling without per-image normalisation.</td></tr>
+  <tr><th>Training dataset</th><td>1013 images from five experimental runs (Runs 1–5; Run 5 at 3 dpf), annotated in QuPath by Nikita Toločkovs (Institut Imagine). Blurred images, images without outlines and images with uncertain grades were excluded.</td></tr>
   <tr><th>Area</th><td>Area is calculated from mask pixel count and pixel area, then divided by 1.02. This is an empirical correction measured on the training data (median ratio of raster-mask pixels to QuPath polygon area); it is not a general conversion.</td></tr>
  </table>
  <h2>Validation</h2>
- <p>Leave-one-run-out cross-validation: each image was evaluated using a single model trained without images from that experimental run. Predicted areas were compared with manual QuPath measurements (n = 686).</p>
- <table class="data"><tr><th>Images</th><th class="n">n</th><th class="n">Within 10% of manual area</th><th class="n">Within 20%</th><th class="n">Mean abs. error</th><th class="n">ICC</th><th class="n">Dice</th></tr>
-  <tr><td>All</td><td class="n">686</td><td class="n">93.1%</td><td class="n">99.3%</td><td class="n">4.6%</td><td class="n">0.91</td><td class="n">0.940</td></tr>
-  <tr><td>Run 2</td><td class="n">212</td><td class="n">94.3%</td><td class="n">99.1%</td><td class="n">4.3%</td><td class="n">0.92</td><td class="n">0.939</td></tr>
-  <tr><td>Run 3</td><td class="n">202</td><td class="n">89.1%</td><td class="n">98.5%</td><td class="n">5.3%</td><td class="n">0.89</td><td class="n">0.938</td></tr>
-  <tr><td>Run 4</td><td class="n">272</td><td class="n">95.2%</td><td class="n">100%</td><td class="n">4.3%</td><td class="n">0.92</td><td class="n">0.942</td></tr>
-  <tr><td>Images graded with cysts (subgroup)</td><td class="n">68</td><td class="n">86.8%</td><td class="n">97.1%</td><td class="n">5.8%</td><td class="n">0.91</td><td class="n">0.938</td></tr></table>
+ <p>Leave-one-run-out cross-validation with the same training recipe: for each experimental run, a model was trained without that run and evaluated on it. Predicted areas were compared with manual QuPath measurements (n = 1013).</p>
+ <table class="data"><tr><th>Images</th><th class="n">n</th><th class="n">Within 10% of manual area</th><th class="n">Within 20%</th><th class="n">Median abs. error</th><th class="n">Median Dice</th></tr>
+  <tr><td>All</td><td class="n">1013</td><td class="n">90.1%</td><td class="n">97.6%</td><td class="n">3.8%</td><td class="n">0.943</td></tr>
+  <tr><td>Run 1</td><td class="n">91</td><td class="n">84.6%</td><td class="n">100%</td><td class="n">4.6%</td><td class="n">0.940</td></tr>
+  <tr><td>Run 2</td><td class="n">212</td><td class="n">96.7%</td><td class="n">99.1%</td><td class="n">3.0%</td><td class="n">0.945</td></tr>
+  <tr><td>Run 3</td><td class="n">202</td><td class="n">89.6%</td><td class="n">98.5%</td><td class="n">4.2%</td><td class="n">0.944</td></tr>
+  <tr><td>Run 4</td><td class="n">272</td><td class="n">94.1%</td><td class="n">99.6%</td><td class="n">3.6%</td><td class="n">0.945</td></tr>
+  <tr><td>Run 5 (3 dpf)</td><td class="n">236</td><td class="n">82.2%</td><td class="n">92.4%</td><td class="n">4.2%</td><td class="n">0.934</td></tr>
+  <tr><td>Faint kidneys, Runs 1 and 5 (subgroup)</td><td class="n">64</td><td class="n">68.8%</td><td class="n">84.4%</td><td class="n">4.9%</td><td class="n">0.921</td></tr></table>
  <ul class="notes">
-  <li>Every one of the 686 images received an outline from its held-out model.</li>
-  <li><b>Single model vs. default:</b> these numbers are for single held-out models. The default three-model average has not been validated separately on held-out runs.</li>
-  <li><b>Images graded with cysts</b> is an evaluation subgroup (images whose manual grade includes a cyst). It does not mean that individual cysts are detected.</li>
-  <li><b>Baseline:</b> assigning every image the median area of the training runs (also leave-one-run-out) gives an error within 20% for 81% of images.</li>
+  <li><b>Shipped model vs. these numbers:</b> the installed model was trained on all five runs, so no images are left to test it on. The numbers above come from five models trained the same way, each with one run held out; they estimate how the installed model does on a new run.</li>
+  <li>4 of the 1013 images (all Run 5) received no outline from their held-out model.</li>
+  <li><b>Faint kidneys</b> are images where the kidney is barely brighter than its surroundings, mostly 3 dpf larvae. Check these outlines in review.</li>
   <li>An independent blinded reader study comparing model-generated and manual outlines is in progress.</li></ul>
  <h2>Limitations</h2>
  <ul><li>All training annotations were produced by one annotator. Predictions may reflect that annotator’s boundary conventions.</li>
-  <li>Performance varies between experimental runs. For Run 3, 89% of area estimates were within 10% of the reference measurement.</li>
-  <li>Performance has not been evaluated on other developmental stages, microscopes, magnifications or reporter lines. Validate predictions before using measurements from these inputs.</li>
+  <li>Performance varies between experimental runs. For Run 5 (3 dpf), 82% of area estimates were within 10% of the reference measurement, and 69% for faint kidneys.</li>
+  <li>Performance has been evaluated at 2 and 3 dpf only, and not on other microscopes, magnifications or reporter lines. Validate predictions before using measurements from these inputs.</li>
   <li>Outlines that reach the image boundary are flagged. Their areas include only the region within the image.</li></ul>
  <h2 id="beta">Grade and elbow-to-elbow length (beta)</h2>
  <p><b>Beta: not yet validated against manual grading or manual elbow measurements.</b> Use these values to explore, not to report.</p>
  <ul><li><b>Grade (beta):</b> normal, unfused or cyst, with its probability, from the shape and GFP signal of the model outline. Grades below 70% probability are marked uncertain (column <code>flag_grade_uncertain</code>; this flag does not change which images are listed as flagged for review).</li>
   <li><b>Elbow-to-elbow (beta):</b> two candidate definitions from the model outline: <i>straight</i>, the longest straight line across the outline, and <i>midline</i>, the length along the outline's centre line. Elbow length is not annotated in the training data.</li>
   <li><b>Your measurements:</b> in the review screen, <i>Measure elbow</i> (<kbd>M</kbd>) records points along the tubule from elbow to elbow, and <i>Your grade</i> records your grade. Both are saved with your name and the time, kept when detection is run again, and are the data used to validate the beta values.</li>
-  <li>Held-out accuracy of the beta grade: <span id="gradeAcc">62% balanced accuracy over the 3 grades (leave-one-run-out, 686 images; cyst vs normal AUC 0.83). On images marked confident (about 1 in 3): 75%. Use it to sort images for review, not as a grade.</span></li></ul>
+  <li>Held-out accuracy of the beta grade: <span id="gradeAcc">62% balanced accuracy over the 3 grades (leave-one-run-out, 686 images of Runs 2–4, measured on KC009 outlines; cyst vs normal AUC 0.83). On images marked confident (about 1 in 3): 75%. Not yet re-measured on KC016 outlines or 3 dpf larvae. Use it to sort images for review, not as a grade.</span></li></ul>
 </section>
 
 <section id="cite"><h1>How to cite</h1>
@@ -97,7 +98,7 @@
  <p><button id="copyDiag">Copy details</button> <button id="openLog"><span class="ic" style="--i:url(/static/icons/open-project.svg)"></span>Open log folder</button> <span class="mut" id="copied2"></span></p>
  <h2>Common problems</h2>
  <table class="kv"><tr><th>No TIFF images found</th><td>Select a folder containing .tif or .tiff images. Subfolders are searched automatically.</td></tr>
-  <tr><th>Slow processing</th><td>Check the processing device on the home screen. CPU processing is slower. Fast mode reduces the number of models used for prediction.</td></tr>
+  <tr><th>Slow processing</th><td>Check the processing device on the home screen. CPU processing is slower; detection can also run on another computer with a GPU (Change where detection runs).</td></tr>
   <tr><th>Excel table not updated</th><td>Close results.xlsx in Excel. KidneyCyst retries writing it after the next review decision. Check the CSV export for the latest successfully saved results.</td></tr>
   <tr><th>Interface does not open</th><td>Relaunch KidneyCyst from its application icon. The local server stops five minutes after the last application tab is closed.</td></tr></table>
 </section>
@@ -127,7 +128,7 @@ $('openLog').onclick=()=>api('/api/open',{what:'install'});
 api('/api/update',{peek:true}).then(u=>{if(!u.managed)return;$('autoRow').hidden=false;$('autoUpd').checked=u.auto;
  $('autoUpd').onchange=()=>api('/api/update',{auto:$('autoUpd').checked})}).catch(()=>{});
 (async()=>{const a=await api('/api/about');document.querySelectorAll('.ver').forEach(e=>e.textContent=a.version);
- if(a.model)$('mVer').textContent=a.model;$('aboutVer').textContent=`Model ${a.model||'KC009-p512-250ep-gfp'}. Python ${a.python}, PyTorch ${a.torch}, nnU-Net ${a.nnunet}.`;
+ if(a.model)$('mVer').textContent=a.model;$('aboutVer').textContent=`Model ${a.model||'KC016-p512-250ep-gfp-alldata'}. Python ${a.python}, PyTorch ${a.torch}, nnU-Net ${a.nnunet}.`;
  $('diag').textContent=Object.entries(a.diagnostics).map(([k,v])=>`${k}: ${v}`).join('\n');
  $('tp').innerHTML+=a.packages.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.version)}</td><td>${esc(p.license)}</td></tr>`).join('');
  if(location.hash)document.querySelector(location.hash)?.scrollIntoView()})();

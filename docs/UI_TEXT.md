@@ -66,7 +66,6 @@
 ### Step 1: Detect kidney outlines
 `home.detect.heading` Detect kidney outlines
 `home.detect.run` Run detection
-`home.detect.fast` Fast mode (1 model instead of 3)
 `home.detect.device.nvidia` Processing device: NVIDIA GPU ({name}).
 `home.detect.device.apple` Processing device: Apple GPU.
 `home.detect.device.cpu` Processing device: CPU. Processing may be slower than on a supported GPU.
@@ -85,12 +84,8 @@
 `home.detect.done` {n} images detected on {date}.
 `home.detect.done.cancelled` Partial results: {n} images, {date}. Detection was cancelled.
 `home.detect.again` Run again…
-`home.detect.where.here` (shown above the Run detection button, after Model and Pixel size) {device line above}  `Change where detection runs`
+`home.detect.where.here` (shown above the Run detection button, after Pixel size) {device line above}  `Change where detection runs`
 `home.detect.where.remote` Detection runs on {host} ({graphics card}).  `Change where detection runs`
-`run.model.label` Model
-`run.model.kc009` KC009: 3 models, accuracy measured (recommended)
-`run.model.kc014` KC014: one all-data model, trained on data v1, no measured accuracy [(not in this installation)]
-`run.model.kc014.note` KC014 was trained on all 686 data-v1 images (Run2-4, Nov 2026 outlines); no held-out score exists; use KC009 folds for measured accuracy. Results record which model was used.
 `report.toolbar.review` Review outlines
 `report.viewer` Well {well}, field {f} — {image id} · {plate} — Input · Outline (model) / Outline (corrected) / No outline — Current area · Model area · Review decision · Flags [· Grade (beta) · Elbow (beta) · Grade (yours) · Elbow measured] — `‹ Previous` {i} of {n} `Next ›` — `Edit this image`
 `report.thumb.tooltip` Open larger *(tooltip on every thumbnail and plate-map image)*
@@ -341,7 +336,7 @@
 `help.start.3` Review outlines. Accept an outline with A, mark no kidney visible with N, or mark an image as unassessable with C. Use the brush or lasso to edit an outline, then press A to save and advance.
 `help.start.4` Open results. The Excel table and report are updated after each review decision. Select Open Excel table to view the measurements.
 `help.start.results` Results are saved beside the input folder in <your folder>_kidneycyst. Source images are not modified.
-`help.start.speed` Processing time depends on the device and image size. Fast mode uses one model instead of the three-model ensemble.
+`help.start.speed` Processing time depends on the device and image size.
 `help.start.names` Sample identifiers are extracted from Opera/Harmony filenames, such as … Well B07, Field 4.tif. Folder names containing Run5 or Plate2 provide run and plate identifiers.
 `help.start.pixel` Pixel size is read from TIFF metadata. If unavailable, the app uses 1.19595 µm/pixel and displays a calibration warning. Verify this value before interpreting physical areas.
 
@@ -349,18 +344,18 @@
 `help.model.title` Model & validation
 `help.model.intro` KidneyCyst segments the pronephros and measures its area. This version does not detect individual cysts or measure cyst features.
 `help.model.model` Model: {model version}
-`help.model.method` nnU-Net v2, trained in 2-D on 512 × 512 pixel patches for 250 epochs. Inference uses sliding windows and mirroring. The default prediction averages three models, each trained with one experimental run held out.
-`help.model.input` Training image format: GFP-channel z-projections of zebrafish larvae at 2 days post-fertilisation, acquired on an Opera Phenix at 1080 × 1080 pixels and 1.196 µm/pixel. Preprocessing uses fixed intensity scaling without per-image normalisation.
-`help.model.data` Training dataset: 686 images from three experimental runs (Runs 2–4), annotated in QuPath by Nikita Toločkovs (Institut Imagine). Blurred images, images without outlines and images with uncertain grades were excluded.
+`help.model.method` nnU-Net v2, trained in 2-D on 512 × 512 pixel patches for 250 epochs. Inference uses sliding windows and mirroring. One model, trained on all outlined images.
+`help.model.input` Training image format: GFP-channel z-projections of zebrafish larvae at 2 and 3 days post-fertilisation, acquired on an Opera Phenix at 1080 × 1080 pixels and 1.196 µm/pixel. Preprocessing uses fixed intensity scaling without per-image normalisation.
+`help.model.data` Training dataset: 1013 images from five experimental runs (Runs 1–5; Run 5 at 3 dpf), annotated in QuPath by Nikita Toločkovs (Institut Imagine). Blurred images, images without outlines and images with uncertain grades were excluded.
 `help.model.area` Area is calculated from mask pixel count and pixel area, then divided by 1.02 to adjust for the reported difference between raster masks and QuPath polygon measurements.
 `help.model.val.title` Validation
-`help.model.val.intro` Leave-one-run-out cross-validation: each image was evaluated using a model trained without images from that experimental run. Predicted areas were compared with manual QuPath measurements (n = 686).
-`help.model.val.table` [table: All / Run 2 / Run 3 / Run 4 / Cysts only × n, within 10%, within 20%, mean abs. error, ICC, Dice; numbers from KC009, not to be edited here]
-`help.model.val.note` Baseline: assigning the same median area to every image gives an error within 20% for 81% of images. An independent blinded reader study comparing model-generated and manual outlines is in progress.
+`help.model.val.intro` Leave-one-run-out cross-validation with the same training recipe: for each experimental run, a model was trained without that run and evaluated on it. Predicted areas were compared with manual QuPath measurements (n = 1013).
+`help.model.val.table` [table: All / Run 1–5 / Faint kidneys × n, within 10%, within 20%, median abs. error, median Dice; numbers from KC016's leave-one-run-out models, not to be edited here]
+`help.model.val.note` Shipped model vs. these numbers: the installed model was trained on all five runs, so no images are left to test it on. The numbers come from five models trained the same way, each with one run held out. 4 of 1013 images (all Run 5) received no outline. Faint kidneys are images where the kidney is barely brighter than its surroundings, mostly 3 dpf larvae; check these outlines in review. An independent blinded reader study comparing model-generated and manual outlines is in progress.
 `help.model.lim.title` Limitations
 `help.model.lim.1` All training annotations were produced by one annotator. Predictions may reflect that annotator’s boundary conventions.
-`help.model.lim.2` Performance varies between experimental runs. For Run 3, 89% of area estimates were within 10% of the reference measurement.
-`help.model.lim.3` Performance has not been evaluated on other developmental stages, microscopes, magnifications or reporter lines. Validate predictions before using measurements from these inputs.
+`help.model.lim.2` Performance varies between experimental runs. For Run 5 (3 dpf), 82% of area estimates were within 10% of the reference measurement, and 69% for faint kidneys.
+`help.model.lim.3` Performance has been evaluated at 2 and 3 dpf only, and not on other microscopes, magnifications or reporter lines. Validate predictions before using measurements from these inputs.
 `help.model.lim.4` Outlines that reach the image boundary are flagged. Their areas include only the region within the image.
 
 ### How to cite
@@ -411,7 +406,7 @@
 `help.prob.openlog` Open log folder
 `help.prob.common.title` Common problems
 `help.prob.c1` No TIFF images found: select a folder containing .tif or .tiff images. Subfolders are searched automatically.
-`help.prob.c2` Slow processing: check the processing device on the home screen. CPU processing is slower. Fast mode reduces the number of models used for prediction.
+`help.prob.c2` Slow processing: check the processing device on the home screen. CPU processing is slower; detection can also run on another computer with a GPU (Change where detection runs).
 `help.prob.c3` Excel table not updated: close results.xlsx in Excel. KidneyCyst retries writing it after the next review decision. Check the CSV export for the latest successfully saved results.
 `help.prob.c4` Interface does not open: relaunch KidneyCyst from its application icon. The local server stops five minutes after the last application tab is closed.
 `help.prob.diag` [details box: KidneyCyst version, Model, Computer, Python, PyTorch, nnU-Net, Processing on, Install folder, Results folder]

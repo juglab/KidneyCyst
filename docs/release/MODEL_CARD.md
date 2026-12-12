@@ -1,4 +1,38 @@
-# Model card: KC009-p512-250ep-gfp (KidneyCyst 0.1.0)
+# Model card: KC016-p512-250ep-gfp-alldata (KidneyCyst 0.3.0)
+
+**Status: draft.** Replaces KC009 (0.1.0-0.2.0), kept below for reference.
+
+| | |
+|---|---|
+| Task | Segment the zebrafish pronephros (kidney) and measure its area. |
+| Architecture | nnU-Net v2, 2-D, patch 512 × 512 px, 250 epochs (`nnUNetTrainer_250epochs`, plans `nnUNetPlans_p512`); same recipe as KC009. |
+| Model shipped | 1: `fold_all`, trained on all 1013 images. Checkpoint slimmed to inference weights. |
+| Input | As KC009; larvae at 2 dpf (Runs 1-4) and 3 dpf (Run 5). |
+| Training data | `Dataset505_KidneyCystGFP_5runs`: 686 images of Runs 2-4 (as KC009) + 91 of Run 1 + 236 of Run 5, outlines by Nikita Toločkovs (Dec 2026 batch for Runs 1 and 5). |
+
+## Validation (leave-one-run-out, 5 models of the same recipe, n = 1013)
+
+The shipped all-data model has no held-out images; these 5 models (folds 0-4, one run held out each) estimate it.
+Area from mask pixels vs the rasterised manual outline (`scripts/score_heldout_505.py`).
+
+| Images | n | within 10% | within 20% | median abs. error | median Dice |
+|---|---|---|---|---|---|
+| all | 1013 | 90.1% | 97.6% | 3.8% | 0.943 |
+| Run 1 | 91 | 84.6% | 100% | 4.6% | 0.940 |
+| Run 2 | 212 | 96.7% | 99.1% | 3.0% | 0.945 |
+| Run 3 | 202 | 89.6% | 98.5% | 4.2% | 0.944 |
+| Run 4 | 272 | 94.1% | 99.6% | 3.6% | 0.945 |
+| Run 5 (3 dpf) | 236 | 82.2% | 92.4% | 4.2% | 0.934 |
+| faint kidneys (Runs 1, 5) | 64 | 68.8% | 84.4% | 4.9% | 0.921 |
+
+Versus KC009 on the new runs (which KC009 never saw): within 10% +5.5 points (95% CI +2.2 to +8.8, bootstrap by well);
+on Runs 2-4 +0.4 (pre-registered tests, `experiments/KC016.yaml`). 4 Run-5 images got no outline.
+Earlier evidence for shipping the all-data model instead of the fold average: KC014 (all-data, data v1) beat the KC009
+3-model average on unseen images, 82.0% vs 77.1% within 10%.
+
+---
+
+# Previous model card: KC009-p512-250ep-gfp (KidneyCyst 0.1.0-0.2.0)
 
 **Status: draft.** Validation section to be extended with the independent (blinded reader) evaluation when it is done.
 

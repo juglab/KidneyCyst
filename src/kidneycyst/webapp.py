@@ -417,21 +417,8 @@ def about() -> dict:
 
 
 # ---------------------------------------------------------------- run
-def models_here() -> list[dict]:
-    """Model choices for the run page; the all-data model only where its weights exist."""
-    from . import cli
-    out = []
-    for key, m in cli.MODELS.items():
-        ok = True
-        if m["folds"]:
-            f = f"fold_{m['folds'][0]}"
-            ok = any((Path(c) / f / "checkpoint_final.pth").exists() for c in (cli.default_checkpoint(), cli.SERVER_CHECKPOINT))
-        out.append(dict(id=key, name=m["name"], note=m["note"], available_here=ok))
-    return out
-
-
-def start_run(folder: Path, fast: bool, force: bool, pixel_size: float | None = None, local: bool = False,
-              model: str = "kc009"):
+def start_run(folder: Path, force: bool, pixel_size: float | None = None, local: bool = False):
+    """One model since 0.3.0 (KC016, all data): no model choice and no Fast mode in the app."""
     from . import cli
     from . import remote_gpu as RG
     out = _out_for(folder)
@@ -460,15 +447,13 @@ def start_run(folder: Path, fast: bool, force: bool, pixel_size: float | None = 
                 cli.CANCEL.clear()
                 cli.prepare_output(out, force)           # earlier decisions set aside here, before anything is replaced
                 meta = cli.parse_name(Path("x.tif"), root=folder)   # run/plate from this computer's folder names
-                extra = (["--folds", "0"] if fast and model == "kc009" else []) + (["--model", model] if model != "kc009" else []) \
-                    + (["--pixel-size", str(pixel_size)] if pixel_size else []) \
+                extra = (["--pixel-size", str(pixel_size)] if pixel_size else []) \
                     + (["--run", meta["run"]] if meta["run"] else []) \
                     + (["--plate", str(int(meta["plate"]))] if meta["plate"] == meta["plate"] else [])
                 RG.run_remote(JOB, folder, out, extra, tee, cli.CANCEL)
                 JOB.phase = "done"
                 return
-            args = ["run", str(folder)] + (["--force"] if force else []) + (["--folds", "0"] if fast and model == "kc009" else []) \
-                + (["--model", model] if model != "kc009" else []) \
+            args = ["run", str(folder)] + (["--force"] if force else []) \
                 + (["--pixel-size", str(pixel_size)] if pixel_size else [])
             cli.main(args)
             JOB.phase = "done"
@@ -695,7 +680,7 @@ class H(BaseHTTPRequestHandler):
                         RG.save_settings(**b)
                     except RG.RemoteError as e:
                         return self._json(dict(RG.load_settings(), error=str(e), here=_device_text(), ssh=bool(RG.ssh_exe())))
-                return self._json(dict(RG.load_settings(), here=_device_text(), ssh=bool(RG.ssh_exe()), models=models_here()))
+                return self._json(dict(RG.load_settings(), here=_device_text(), ssh=bool(RG.ssh_exe())))
             if p == "/api/gpu-test":
                 from . import remote_gpu as RG
                 r = RG.probe(b.get("host", ""), b.get("command", ""))
@@ -768,15 +753,7 @@ class H(BaseHTTPRequestHandler):
                 if has_rev and not b.get("force"):
                     return self._json(dict(needs_confirm=True))
                 px = b.get("pixel_size")
-                from . import remote_gpu as RG
-                m = next((x for x in models_here() if x["id"] == b.get("model")), None)
-                if m and not m["available_here"] and not (RG.load_settings()["enabled"] and not b.get("local")):
-                    return self._json(dict(ok=False, error=f"The model {m['name']} is not included in this installation. "
-                                           f"Choose KC009, or run detection on the HPC (Change where detection runs), "
-                                           f"where this model is available."))
-                ok = start_run(folder, bool(b.get("fast")), has_rev or _has_results(out),
-                               float(px) if px else None, local=bool(b.get("local")),
-                               model=b.get("model") if b.get("model") in __import__("kidneycyst.cli", fromlist=["MODELS"]).MODELS else "kc009")
+                ok = start_run(folder, has_rev or _has_results(out), float(px) if px else None, local=bool(b.get("local")))
                 STATE["out"] = str(out)
                 return self._json(dict(ok=ok))
             if p == "/api/decide":

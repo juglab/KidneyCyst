@@ -2,6 +2,12 @@
 
 Each version's section is shown in the app as "What's new" when it is offered as an update.
 
+## 0.3.0
+**New download needed** (a new model is included).
+- New model, KC016: trained on all 1013 outlined images, now including Run 1 and Run 5 (3 dpf larvae). On runs it had not seen, 90% of areas were within 10% of the manual outline (was 88%); on 3 dpf faint kidneys, 69% (was 45%).
+- Measured areas change slightly compared with 0.2. Results record which model made them; do not mix areas from the two versions in one comparison without checking.
+- One model instead of three, so detection is about 3 times faster. Fast mode and the model choice are gone.
+
 ## 0.2.0
 - Review screen: a floating brightness & contrast panel (press I), like Fiji's: histogram with draggable limits, brightness, contrast, gamma, colours (grey, green, fire, inverted), Auto and Reset. It changes only how the image looks.
 - KidneyCyst now updates itself: a new version is downloaded in the background and installed the next time you start KidneyCyst (or right away with "Install now"). Your runs and reviews are kept. Turn this off under Help → About.

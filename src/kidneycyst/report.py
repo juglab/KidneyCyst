@@ -275,7 +275,7 @@ def build_report(out: Path, snapshot: dict | None = None, target: Path | None = 
     meta = dict(folder=settings["input_folder"], date=settings["date"][:16].replace("T", " "),
                 model=settings.get("model_version", settings.get("model_name", "")), device=settings.get("device", ""),
                 n=len(rows), tool=settings.get("tool_version", ""), settings=_settings_rows(out), layout=layout,
-                snapshot=snapshot, model_name=settings.get("model_name", ""), model_note=settings.get("training_data", "") if settings.get("model_choice", "kc009") != "kc009" else "")
+                snapshot=snapshot, model_name=settings.get("model_name", ""), model_note=settings.get("training_data", "") if settings.get("model_choice", "kc009") not in ("kc009", "kc016") else "")
     tpl = Path(__file__).with_name("report_template.html").read_text(encoding="utf-8")
     html = tpl.replace("/*__DATA__*/null", json.dumps(dict(meta=meta, rows=rows)))
     dest = Path(target) if target else out / "report.html"

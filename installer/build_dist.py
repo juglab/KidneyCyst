@@ -10,7 +10,7 @@
     tools/ uv.exe (Windows), uv (Linux)
 
 usage (nnU-Net env; light I/O only, the one-image reference prediction is a few seconds on a GPU):
-  python installer/build_dist.py <dest> [--checkpoint DIR] [--folds 0,1,2] [--sample TIF] [--zip]
+  python installer/build_dist.py <dest> [--checkpoint DIR] [--folds all] [--sample TIF] [--zip]
 """
 import argparse
 import io
@@ -121,7 +121,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dest", help="output folder; gets KidneyCyst-Mac.zip, KidneyCyst-Windows.zip, KidneyCyst-Linux.zip")
     ap.add_argument("--checkpoint", default=cli.SERVER_CHECKPOINT)
-    ap.add_argument("--folds", default="0,1,2")
+    ap.add_argument("--folds", default=",".join(map(str, cli.DEFAULT_FOLDS)), help="'all' (the all-data model) or e.g. 0,1,2")
     ap.add_argument("--sample", default=DEFAULT_SAMPLE)
     ap.add_argument("--zip", action="store_true")
     a = ap.parse_args()
@@ -129,7 +129,7 @@ def main():
     stage = dest / "_staging"
     if stage.exists():
         sys.exit(f"{stage} exists; remove it first")
-    folds = [int(x) for x in a.folds.split(",")]
+    folds = [x if x == "all" else int(x) for x in a.folds.split(",")]
     f = stage / "files"
     (f / "app").mkdir(parents=True)
     shutil.copy2(HERE / "requirements.txt", f / "app" / "requirements.txt")

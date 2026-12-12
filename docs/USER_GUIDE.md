@@ -30,7 +30,7 @@ every plate you have analysed, with its status (*Detected*, *In review*, *Final*
 
 | Step | What you do |
 |---|---|
-| **1. Detect** | Click **Run detection** and wait for the bar to fill. **With a graphics card:** seconds per image. **Without one:** a few minutes per image (*Fast mode* is 3× faster). |
+| **1. Detect** | Click **Run detection** and wait for the bar to fill. **With a graphics card:** seconds per image. **Without one:** about a minute per image. |
 | **2. Review** | Check the outlines one image at a time (see below). |
 | **3. Results** | **Open report**: an overview page. **Open Excel table**: areas and your decisions. |
 

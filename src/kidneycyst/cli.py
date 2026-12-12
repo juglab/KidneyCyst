@@ -33,8 +33,10 @@ from . import qupath_io as Q
 
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 from . import __version__ as TOOL_VERSION
-SERVER_CHECKPOINT = ("/group/jug/aman/ZebrafishKidneyCyst_Runs/nnunet/results_18gb/Dataset501_KidneyCystGFP/"
-                     "nnUNetTrainer_250epochs__nnUNetPlans_p512__2d")   # KC009 (25 Nov); KC007 was ..._100epochs_...
+SERVER_CHECKPOINT = ("/group/jug/aman/ZebrafishKidneyCyst_Runs/nnunet/results_18gb/Dataset505_KidneyCystGFP_5runs/"
+                     "nnUNetTrainer_250epochs__nnUNetPlans_p512__2d")   # KC016 (12 Dec 2026), default since 0.3.0
+KC009_CHECKPOINT = ("/group/jug/aman/ZebrafishKidneyCyst_Runs/nnunet/results_18gb/Dataset501_KidneyCystGFP/"
+                    "nnUNetTrainer_250epochs__nnUNetPlans_p512__2d")    # KC009 (25 Nov 2026), default in 0.1-0.2
 
 
 def default_checkpoint() -> str:
@@ -45,13 +47,15 @@ def default_checkpoint() -> str:
     return SERVER_CHECKPOINT
 
 
-DEFAULT_MODEL_NAME = "KC009-p512-250ep-gfp"
-# opt-in models (--model). The default is the KC009 leave-one-run-out ensemble (folds 0-2), which has held-out scores.
+DEFAULT_MODEL_NAME = "KC016-p512-250ep-gfp-alldata"
+DEFAULT_FOLDS = ["all"]
+# The default (0.3.0+) is KC016: one model trained on all 1013 outlined images (Runs 1-5, 2 and 3 dpf). Its accuracy is
+# estimated by the same recipe's 5 leave-one-run-out models (experiments/KC016.yaml). --model kc009 reproduces 0.1-0.2
+# results; it is only on the server.
 MODELS = {
-    "kc009": dict(name=DEFAULT_MODEL_NAME, folds=None, note=""),
-    "kc014-all": dict(name="KC014-p512-250ep-gfp-alldata-v1", folds=["all"],
-                      note="trained on all 686 data-v1 images (Run2-4, Nov 2026 outlines); no held-out score exists; "
-                           "use KC009 folds for measured accuracy"),
+    "kc016": dict(name=DEFAULT_MODEL_NAME, folds=DEFAULT_FOLDS, checkpoint=None, note=""),
+    "kc009": dict(name="KC009-p512-250ep-gfp", folds=None, checkpoint=KC009_CHECKPOINT,
+                  note="the 0.1-0.2 default: 3 leave-one-run-out models trained on Runs 2-4 (2 dpf) only"),
 }
 # QC thresholds (recorded in run_settings.json)
 QC = dict(
@@ -268,7 +272,7 @@ def get_model(checkpoint, folds, checkpoint_name, device, tile_step, mirroring, 
 def preload_model():
     """Called by the app at start-up: load the default model while the user is still choosing a folder."""
     try:      # no _Quiet here: it swaps the process-wide stdout, which a run in another thread may be using
-        get_model(default_checkpoint(), None, "checkpoint_final.pth", "auto", 0.5, True)
+        get_model(default_checkpoint(), DEFAULT_FOLDS, "checkpoint_final.pth", "auto", 0.5, True)
     except Exception:
         pass
 
@@ -292,10 +296,10 @@ class Model:
             else:
                 device = "cpu"
         if folds in (None, "all", ""):
-            # numbered leave-one-run-out folds only: a fold_all (all-data model, e.g. KC014) in the same folder is NOT
+            # numbered leave-one-run-out folds only: a fold_all (all-data model, e.g. KC016) in the same folder is NOT
             # silently mixed into the average; ask for it explicitly if wanted
             folds = [f for f in nnUNetPredictor.auto_detect_available_folds(str(checkpoint), checkpoint_name)
-                     if str(f).isdigit()]
+                     if str(f).isdigit()] or ["all"]     # a folder holding only the all-data model (KC016 install)
         self.folds = tuple(f if str(f) == "all" else int(f) for f in folds)   # "all" = the all-data model (opt-in)
         self._args = (str(checkpoint), checkpoint_name, tile_step, mirroring)
         self._build(device)
@@ -480,21 +484,18 @@ def cmd_run(a) -> Path:
     print(f"Output folder: {out}", flush=True)
 
     t0 = time.time()
-    a.checkpoint = a.checkpoint or default_checkpoint()
     spec = MODELS[a.model]
-    if a.model != "kc009":
+    a.checkpoint = a.checkpoint or spec["checkpoint"] or default_checkpoint()
+    if a.model != "kc016":
         if a.model_name == DEFAULT_MODEL_NAME:
             a.model_name = spec["name"]
-        if spec["folds"] and not (Path(a.checkpoint) / f"fold_{spec['folds'][0]}" / a.checkpoint_name).exists():
-            alt = Path(SERVER_CHECKPOINT) / f"fold_{spec['folds'][0]}" / a.checkpoint_name
-            if not alt.exists():
-                sys.exit(f"The model {spec['name']} is not included in this installation ({a.checkpoint}).")
-            a.checkpoint = SERVER_CHECKPOINT
+        if not Path(a.checkpoint).exists():
+            sys.exit(f"The model {spec['name']} is not included in this installation ({a.checkpoint}).")
         print(c(f"NOTE: using {spec['name']}: {spec['note']}.", "yellow"), flush=True)
     print(c("Loading model…", "cyan"), flush=True)
     real_out = sys.stdout
     with Heartbeat("loading the model"), _Quiet():
-        folds_req = MODELS[a.model]["folds"] or ([int(f) for f in a.folds.split(",")] if a.folds not in (None, "all") else None)
+        folds_req = ([int(f) for f in a.folds.split(",")] if a.folds not in (None, "all", "") else None) or spec["folds"]
         model = get_model(a.checkpoint, folds_req,
                           a.checkpoint_name, a.device, a.tile_step, not a.no_mirroring, out=real_out)
         ck_sha = {str(p): sha256_file(p) for p in model.ckpts}
@@ -614,7 +615,7 @@ def cmd_run(a) -> Path:
         beta_measures=dict(note=BETA_NOTE, grade_model=grade_model_version(),
                            elbow="elbow_straight_um_beta = longest straight line across the outline (max Feret); "
                                  "elbow_midline_um_beta = longest path along the outline's skeleton"),
-        training_data=spec["note"] or "KC009 leave-one-run-out folds 0-2 (data v1); held-out scores in Help > Model & validation", checkpoint_dir=str(Path(a.checkpoint).resolve()),
+        training_data=spec["note"] or "KC016: one model trained on all 1013 outlined images (Runs 1-5, Dec 2026 outlines); accuracy in Help > Model & validation", checkpoint_dir=str(Path(a.checkpoint).resolve()),
         checkpoint_name=a.checkpoint_name, folds=list(model.folds), checkpoint_sha256=ck_sha, device=model.device,
         tile_step_size=a.tile_step, mirroring=not a.no_mirroring, channel=a.channel,
         normalisation=dict(rule="(x - 163) / 13700, no clipping", GFP_BG=D.GFP_BG, GFP_SCALE=D.GFP_SCALE),
@@ -712,11 +713,11 @@ def main(argv=None):
     r.add_argument("folder")
     r.add_argument("--out", help="output folder (default <folder>_kidneycyst next to the input)")
     r.add_argument("--checkpoint", default=None, help="nnU-Net trained model folder (with fold_k/)")
-    r.add_argument("--folds", default="all", help="'all' (ensemble of every fold found) or e.g. '0' or '0,1,2'")
+    r.add_argument("--folds", default="all", help="'all' (the chosen model's own folds) or e.g. '0' or '0,1,2'")
     r.add_argument("--checkpoint-name", default="checkpoint_final.pth")
-    r.add_argument("--model", default="kc009", choices=sorted(MODELS),
-                   help="kc009 (default): 3 leave-one-run-out fold models with held-out scores. "
-                        "kc014-all: one model trained on all data v1, no held-out score (opt-in)")
+    r.add_argument("--model", default="kc016", choices=sorted(MODELS),
+                   help="kc016 (default): one model trained on all outlined images (Runs 1-5). "
+                        "kc009: the 0.1-0.2 default, 3 models trained on Runs 2-4 (server only)")
     r.add_argument("--model-name", default=DEFAULT_MODEL_NAME)
     r.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
     r.add_argument("--channel", type=int, default=0, help="GFP channel index (default 0)")

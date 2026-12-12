@@ -32,7 +32,7 @@ from pathlib import Path
 
 from . import __version__
 
-BASE = 1                     # bump in a release that needs new Python packages, PyTorch or model (= a new download)
+BASE = 2                     # bump in a release that needs new Python packages, PyTorch or model (= a new download)
 REPO = "juglab/KidneyCyst"
 MANIFEST_URL = os.environ.get("KIDNEYCYST_UPDATE_URL") or f"https://github.com/{REPO}/releases/latest/download/version.json"
 CHECK_EVERY_S = 24 * 3600

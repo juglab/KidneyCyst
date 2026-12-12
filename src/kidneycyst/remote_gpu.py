@@ -281,8 +281,11 @@ def probe(host: str, command: str = "") -> dict:
 
 
 def model_label(src: str) -> str:
-    """KC009 / KC007 from the model's source folder; otherwise the folder name."""
-    n = Path(src.split("source:", 1)[-1].strip()).name
+    """KC016 / KC009 / KC007 from the model's source folder; otherwise the folder name."""
+    full = src.split("source:", 1)[-1].strip()
+    n = Path(full).name
+    if "Dataset505" in full:
+        return "KC016 (all data)"
     for key, name in (("250epochs", "KC009 (250 epochs)"), ("100epochs", "KC007 (100 epochs)")):
         if key in n:
             return name
