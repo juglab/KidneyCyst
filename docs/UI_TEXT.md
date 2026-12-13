@@ -203,10 +203,12 @@
 
 ### Image list (left)
 `rv.list.filter.todo` Unreviewed
-`rv.list.filter.flagged` Flagged images
+`rv.list.filter.flagged` Flagged or check first
 `rv.list.filter.all` All images
 `rv.list.item` {well}, field {field}
 `rv.list.noarea` —
+`rv.list.checkfirst` check first
+`rv.list.checkfirst.tooltip` The model is least sure about this outline among the images on this plate *(tooltip)*
 `rv.list.legend.unchecked` unreviewed
 `rv.list.legend.flagged` flagged
 `rv.list.legend.right` accepted

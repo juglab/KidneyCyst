@@ -362,7 +362,7 @@ def _images(out: str) -> list[dict]:
         r = s.df.loc[iid]
         rows.append(dict(id=iid, well=str(r["well"]) if isinstance(r["well"], str) else "",
                          field=None if r["field"] != r["field"] else int(r["field"]), status=r["status"],
-                         flagged=bool(r["flagged"]), flags=plain_flags(r["flags"]),
+                         flagged=bool(r["flagged"]), flags=plain_flags(r["flags"]), check=bool(r["check_first"]),
                          model=float(r["area_um2"]), area=_num(final_area(r)), px=float(r["px_um"]),
                          px_src=str(r.get("px_source", "")), **_beta_fields(r)))
     return rows

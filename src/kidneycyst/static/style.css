@@ -98,6 +98,7 @@ details.log pre{background:var(--canvas);border:1px solid var(--border);border-r
 .list li .id{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list li .a{font-size:12px;color:var(--muted)}
 .list li .fl{grid-column:2/4;font-size:12px;color:var(--detectText);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list li .fl.ck{color:var(--muted,#666)}
 .mark{width:18px;height:18px}
 .mark.accepted,.mark.edited,.mark.deleted{color:var(--success)}
 .mark.unusable{color:var(--muted)}

@@ -2,6 +2,9 @@
 
 Each version's section is shown in the app as "What's new" when it is offered as an update.
 
+## Unreleased
+- Review list: on each plate, the fifth of the outlines the model is least sure about is marked "check first" and comes right after the flagged images. On faint 3 dpf plates this holds about two thirds of the outlines that are more than 10% off; on bright plates it helps less.
+
 ## 0.3.0
 **New download needed** (a new model is included).
 - New model, KC016: trained on all 1013 outlined images, now including Run 1 and Run 5 (3 dpf larvae). On runs it had not seen, 90% of areas were within 10% of the manual outline (was 88%); on 3 dpf faint kidneys, 69% (was 45%).

@@ -49,7 +49,8 @@
  <ul><li>All training annotations were produced by one annotator. Predictions may reflect that annotator’s boundary conventions.</li>
   <li>Performance varies between experimental runs. For Run 5 (3 dpf), 82% of area estimates were within 10% of the reference measurement, and 69% for faint kidneys.</li>
   <li>Performance has been evaluated at 2 and 3 dpf only, and not on other microscopes, magnifications or reporter lines. Validate predictions before using measurements from these inputs.</li>
-  <li>Outlines that reach the image boundary are flagged. Their areas include only the region within the image.</li></ul>
+  <li>Outlines that reach the image boundary are flagged. Their areas include only the region within the image.</li>
+  <li><b>Check first:</b> on each plate, the fifth of the outlines the model is least sure about are listed right after the flagged images. On held-out faint 3 dpf plates these held about two thirds of the outlines that were more than 10% off; on bright plates about a fifth, no better than chance. It sets the order only; an outline without the mark can still be wrong.</li></ul>
  <h2 id="beta">Grade and elbow-to-elbow length (beta)</h2>
  <p><b>Beta: not yet validated against manual grading or manual elbow measurements.</b> Use these values to explore, not to report.</p>
  <ul><li><b>Grade (beta):</b> normal, unfused or cyst, with its probability, from the shape and GFP signal of the model outline. Grades below 70% probability are marked uncertain (column <code>flag_grade_uncertain</code>; this flag does not change which images are listed as flagged for review).</li>

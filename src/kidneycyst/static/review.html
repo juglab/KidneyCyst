@@ -11,7 +11,7 @@
 <div class="rv-main">
  <aside class="list" aria-label="Images">
   <select id="filter" aria-label="Which images to show">
-   <option value="todo">Unreviewed</option><option value="look">Flagged images</option><option value="all">All images</option></select>
+   <option value="todo">Unreviewed</option><option value="look">Flagged or check first</option><option value="all">All images</option></select>
   <ul id="ul"></ul>
   <div class="legend-list"><span><span class="ic mark auto" style="--i:url(/static/icons/unchecked.svg)"></span>unreviewed</span>
    <span><span class="ic mark flag" style="--i:url(/static/icons/warning.svg)"></span>flagged</span>
@@ -169,12 +169,12 @@ const label=r=>r.well?`Well ${r.well}, field ${r.field}`:r.id;
 // ---------------- list
 async function loadList(){all=await api('/api/images');applyFilter()}
 function applyFilter(keepId){const f=$('filter').value;
- list=all.filter(r=>f==='all'||(f==='look'?r.flagged:r.status==='auto'));
+ list=all.filter(r=>f==='all'||(f==='look'?(r.flagged||r.check):r.status==='auto'));
  if(!list.length&&f!=='all'){$('filter').value='all';return applyFilter(keepId)}
  const want=keepId??(cur&&cur.id);const j=list.findIndex(r=>r.id===want);idx=j>=0?j:Math.max(0,Math.min(idx,list.length-1));drawList();updDone()}
 function markOf(r){if(r.status!=='auto')return [MARK[r.status],r.status];return r.flagged?['warning','flag']:['unchecked','auto']}
 function drawList(){$('ul').innerHTML=list.map((r,i)=>{const [ic,cls]=markOf(r);return `<li data-i="${i}" class="${i===idx?'cur':''}" title="${r.id}"><span class="ic mark ${cls}" style="--i:${icon(ic)}"></span>
- <span class="id">${r.well?r.well+', field '+(r.field??''):r.id}</span><span class="a">${r.area==null?'—':r.area>0?fmt(r.area):'—'}</span>${r.flags&&r.status==='auto'?`<span class="fl">${r.flags}</span>`:''}</li>`}).join('');
+ <span class="id">${r.well?r.well+', field '+(r.field??''):r.id}</span><span class="a">${r.area==null?'—':r.area>0?fmt(r.area):'—'}</span>${r.status!=='auto'?'':r.flags?`<span class="fl">${r.flags}</span>`:r.check?`<span class="fl ck" title="The model is least sure about this outline among the images on this plate">check first</span>`:''}</li>`}).join('');
  $('ul').querySelectorAll('li').forEach(li=>li.onclick=()=>go(+li.dataset.i));
  const c=$('ul').querySelector('.cur');if(c)c.scrollIntoView({block:'nearest'})}
 function updDone(){const n=all.length,d=all.filter(r=>r.status!=='auto').length;$('doneTxt').textContent=`${d} of ${n} reviewed`;$('doneBar').style.width=(100*d/Math.max(n,1))+'%'}

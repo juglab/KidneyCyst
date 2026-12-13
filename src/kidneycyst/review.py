@@ -96,6 +96,28 @@ def current_geometry_path(out: Path, iid: str) -> Path:
     return p if p.exists() else Path(out) / "geojson" / f"{iid}.geojson"
 
 
+CHECK_FIRST_FRAC = 0.20
+
+
+def check_first(df):
+    """The least certain fifth of the outlines on each plate (highest uncertain_frac: pixels with probability 0.2-0.8 per
+    outline pixel). Tested on held-out runs (experiment KC026): it holds about two thirds of the outlines that are >10%
+    off on faint 3 dpf plates, but only about a fifth on bright ones, so it orders the review; it is not a warning."""
+    import pandas as pd
+    out = pd.Series(False, index=df.index)
+    if "uncertain_frac" not in df:
+        return out
+    has = (df.area_px > 0) & df.uncertain_frac.notna()
+    keys = [c for c in ("run", "plate") if c in df]
+    d = df[has]
+    if not len(d):
+        return out
+    grp = d.groupby([d[c].astype(str) for c in keys]) if keys else d.groupby(lambda _: 0)
+    r = grp.uncertain_frac.rank(ascending=False, pct=True, method="first")
+    out.loc[r.index] = r <= CHECK_FIRST_FRAC
+    return out
+
+
 class ReviewSession:
     def __init__(self, out: Path, reviewer: str | None = None):
         import pandas as pd
@@ -115,15 +137,16 @@ class ReviewSession:
                 self.df[c] = self.df[c].fillna("").astype(str)
         self.reviewer = reviewer if reviewer is not None else (os.environ.get("USERNAME") or os.environ.get("USER") or "")
         self.in_root = Path(self.settings["input_folder"])
+        self.df["check_first"] = check_first(self.df)
         self._dirty_xlsx = 0
         self._pd = pd
 
     # ---------------------------------------------------------------- order / counts
     def order(self, which: str = "all") -> list[str]:
-        """Images to show. Flagged outlines first, then flagged fields with no outline, then the rest.
+        """Images to show. Flagged outlines first, then flagged fields with no outline, then "check first", then the rest.
         which: all | todo (not reviewed) | flagged"""
         d = self.df
-        prio = np.where(d.flagged & (d.area_px > 0), 0, np.where(d.flagged, 1, 2))
+        prio = np.where(d.flagged & (d.area_px > 0), 0, np.where(d.flagged, 1, np.where(d.check_first, 2, 3)))
         d = d.assign(_p=prio).reset_index(drop=True).sort_values(["_p", "run", "plate", "well", "field", "image_id"])
         if which == "todo":
             d = d[d.status == "auto"]
