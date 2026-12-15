@@ -1,0 +1,49 @@
+cff-version: 1.2.0
+message: "If you use KidneyCyst, please cite it as below, and also cite nnU-Net."
+type: software
+title: "KidneyCyst: automated segmentation and area measurement of the zebrafish pronephros"
+abstract: >-
+  A desktop app that outlines the zebrafish pronephros (larval kidney) in GFP images with nnU-Net,
+  measures its area, and lets the user review and correct every outline before exporting a report and an Excel table.
+version: 0.3.1
+date-released: "2026-12-15"
+license: BSD-3-Clause
+repository-code: "https://github.com/juglab/KidneyCyst"
+url: "https://github.com/juglab/KidneyCyst"
+keywords: [zebrafish, pronephros, kidney, cyst, ciliopathy, segmentation, nnU-Net, microscopy, deep learning]
+authors:
+  - family-names: Kukde
+    given-names: Aman Dhanraj
+    affiliation: "Multimodal AI Across Scales (MAiAS), Computational Biology Research Centre, Human Technopole, Milan, Italy"
+  - family-names: Toločkovs
+    given-names: Nikita
+    affiliation: "Laboratory of Hereditary Kidney Diseases, Institut Imagine, INSERM UMR 1163, Université Paris Cité, Paris, France"
+  - family-names: Rocha
+    given-names: Guillaume
+    affiliation: "Laboratory of Hereditary Kidney Diseases, Institut Imagine, INSERM UMR 1163, Université Paris Cité, Paris, France"
+  - family-names: Benmerah
+    given-names: Alexandre
+    affiliation: "Laboratory of Hereditary Kidney Diseases, Institut Imagine, INSERM UMR 1163, Université Paris Cité, Paris, France"
+  - family-names: Jug
+    given-names: Florian
+    affiliation: "Multimodal AI Across Scales (MAiAS), Computational Biology Research Centre, Human Technopole, Milan, Italy"
+references:
+  - type: article
+    title: "nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation"
+    authors:
+      - family-names: Isensee
+        given-names: Fabian
+      - family-names: Jaeger
+        given-names: Paul F.
+      - family-names: Kohl
+        given-names: Simon A. A.
+      - family-names: Petersen
+        given-names: Jens
+      - family-names: Maier-Hein
+        given-names: Klaus H.
+    journal: "Nature Methods"
+    volume: 18
+    start: 203
+    end: 211
+    year: 2021
+    doi: 10.1038/s41592-020-01008-z

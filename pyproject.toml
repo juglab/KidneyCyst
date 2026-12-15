@@ -7,7 +7,16 @@ name = "kidneycyst"
 dynamic = ["version"]
 description = "Zebrafish pronephros (kidney) outlines from GFP TIFFs: nnU-Net prediction, QC report, QuPath review loop"
 requires-python = ">=3.10"
+readme = "README.md"
+license = {text = "BSD-3-Clause"}
+authors = [{name = "Aman Dhanraj Kukde"}, {name = "Nikita Toločkovs"}, {name = "Guillaume Rocha"}, {name = "Alexandre Benmerah"}, {name = "Florian Jug"}]
 dependencies = ["numpy", "pandas", "tifffile", "scikit-image", "scipy", "shapely>=2", "openpyxl", "pillow"]
+
+[project.urls]
+Homepage = "https://github.com/juglab/KidneyCyst"
+Documentation = "https://github.com/juglab/KidneyCyst/blob/main/docs/USER_GUIDE.md"
+Issues = "https://github.com/juglab/KidneyCyst/issues"
+Changelog = "https://github.com/juglab/KidneyCyst/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 predict = ["torch", "nnunetv2==2.8.1"]

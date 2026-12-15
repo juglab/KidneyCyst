@@ -42,7 +42,8 @@ automatically, but a version that imports and misbehaves is not.
 TMPDIR=/group/jug/aman/ZebrafishKidneyCyst_Runs/tmp /group/jug/aman/ZebrafishKidneyCyst_Runs/envs/nnunet/bin/python -I installer/build_dist.py <new empty folder> --zip
 ```
 Then replace the files on Google Drive with **Manage versions -> Upload new version** so the shared link stays the same.
-The zips can also be attached to the GitHub release (`gh release upload vX.Y.Z <zip>`; limit 2 GB per file).
+Attach them to the GitHub release with a checksum file (`sha256sum *.zip > SHA256SUMS.txt; gh release upload vX.Y.Z *.zip SHA256SUMS.txt`) and
+update the version and the three download links in `README.md` and `version` / `date-released` in `CITATION.cff`.
 
 ## Testing an update without publishing
 
