@@ -53,6 +53,26 @@ check(b["grade_beta"] in ("normal", "unfused", "cyst"), f"grade model gives a gr
 check(updater._vt("0.10.0") > updater._vt("0.9.3") and updater._vt("v1.2") == (1, 2, 0), "version comparison")
 check(isinstance(updater.BASE, int) and updater.BASE >= 1, f"installation generation BASE = {updater.BASE}")
 check(updater.install_folder() is None and updater.apply_pending() is None, "a dev/CI copy is never updated automatically")
+M = updater.MODEL
+check(M["id"] in updater.KNOWN and "/releases/download/model-" in M["url"] and "latest" not in M["url"]
+      and len(M["sha256"]) == 64 and M["bytes"] > 1e7, f"model {M['id']} has a pinned URL, size and sha256")
+import tempfile as _tf
+with _tf.TemporaryDirectory() as _d:                # which model a folder holds; the app runs with an older one too
+    old, new, unk = Path(_d, "old"), Path(_d, "new"), Path(_d, "unk")
+    for d, txt in ((old, "source: x/Dataset501_KidneyCystGFP/y\nfolds: [0, 1, 2]\n"), (new, "source: x/Dataset505_a/y\nfolds: ['all']\n")):
+        d.mkdir(); (d / "MODEL.txt").write_text(txt)
+    unk.mkdir(); (unk / "fold_3").mkdir(); (unk / "fold_1").mkdir()
+    check(updater.model_id(old) == "KC009" and updater.model_id(new) == "KC016" and updater.model_id(unk) == "",
+          "model folders are recognised (KC009, KC016, unknown)")
+    _dc = cli.default_checkpoint
+    try:
+        for d, want in ((old, [0, 1, 2]), (new, ["all"]), (unk, [1, 3])):
+            cli.default_checkpoint = lambda d=d: str(d)
+            check(cli.local_model()[1] == want, f"local_model folds for {d.name}: {cli.local_model()[1]}")
+        cli.default_checkpoint = lambda: str(old)
+        check(cli.local_model()[2] == updater.KNOWN["KC009"]["name"], "an older installed model is named truthfully")
+    finally:
+        cli.default_checkpoint = _dc
 from kidneycyst import gui
 check(callable(gui.main), "app start (gui.main) installs a waiting update first")
 

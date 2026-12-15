@@ -401,7 +401,7 @@ def about() -> dict:
             v[m] = version(m)
         except Exception:
             v[m] = "not installed"
-    model = cli.DEFAULT_MODEL_NAME
+    model = cli.local_model()[2]
     if STATE.get("out"):
         try:
             model = json.loads((Path(STATE["out"]) / "run_settings.json").read_text(encoding="utf-8"))["model_version"]

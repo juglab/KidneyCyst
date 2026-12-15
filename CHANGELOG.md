@@ -2,7 +2,9 @@
 
 Each version's section is shown in the app as "What's new" when it is offered as an update.
 
-## Unreleased
+## 0.3.1
+- The model now updates itself like the program: no new download of the installation for a new model. If you have 0.2, KidneyCyst downloads the new model KC016 (about 240 MB) in the background and uses it from the next start; until then it keeps using the model it has.
+- New model KC016 (for those coming from 0.2): trained on all 1013 outlined images, now including Run 1 and Run 5 (3 dpf larvae). On runs it had not seen, 90% of areas were within 10% of the manual outline. One model instead of three, so detection is about 3 times faster. Measured areas change slightly compared with 0.2; results record which model made them, so do not mix areas from the two in one comparison without checking.
 - Review list: on each plate, the fifth of the outlines the model is least sure about is marked "check first" and comes right after the flagged images. On faint 3 dpf plates this holds about two thirds of the outlines that are more than 10% off; on bright plates it helps less.
 
 ## 0.3.0

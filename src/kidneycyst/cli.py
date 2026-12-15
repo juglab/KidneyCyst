@@ -49,6 +49,21 @@ def default_checkpoint() -> str:
 
 DEFAULT_MODEL_NAME = "KC016-p512-250ep-gfp-alldata"
 DEFAULT_FOLDS = ["all"]
+
+
+def local_model() -> tuple:
+    """(checkpoint folder, folds, name) of the model this installation has now. Since 0.3.1 the model updates itself
+    (updater.py), so after a program update an installation may still have an older model for one start: use what is
+    there and name it truthfully."""
+    from . import updater as U
+    ck = Path(default_checkpoint())
+    k = U.KNOWN.get(U.model_id(ck))
+    if k:
+        return str(ck), list(k["folds"]), k["name"]
+    if (ck / "fold_all").is_dir():
+        return str(ck), list(DEFAULT_FOLDS), DEFAULT_MODEL_NAME
+    folds = sorted(int(d.name[5:]) for d in ck.glob("fold_[0-9]*") if d.is_dir())
+    return str(ck), folds or list(DEFAULT_FOLDS), f"{ck.name} (unknown model)"
 # The default (0.3.0+) is KC016: one model trained on all 1013 outlined images (Runs 1-5, 2 and 3 dpf). Its accuracy is
 # estimated by the same recipe's 5 leave-one-run-out models (experiments/KC016.yaml). --model kc009 reproduces 0.1-0.2
 # results; it is only on the server.
@@ -272,7 +287,8 @@ def get_model(checkpoint, folds, checkpoint_name, device, tile_step, mirroring, 
 def preload_model():
     """Called by the app at start-up: load the default model while the user is still choosing a folder."""
     try:      # no _Quiet here: it swaps the process-wide stdout, which a run in another thread may be using
-        get_model(default_checkpoint(), DEFAULT_FOLDS, "checkpoint_final.pth", "auto", 0.5, True)
+        ck, folds, _ = local_model()
+        get_model(ck, folds, "checkpoint_final.pth", "auto", 0.5, True)
     except Exception:
         pass
 
@@ -484,7 +500,17 @@ def cmd_run(a) -> Path:
     print(f"Output folder: {out}", flush=True)
 
     t0 = time.time()
-    spec = MODELS[a.model]
+    spec = dict(MODELS[a.model])
+    if a.model == "kc016" and not a.checkpoint:          # the installation's own model (may still be an older one)
+        a.checkpoint, spec["folds"], name = local_model()
+        if a.model_name == DEFAULT_MODEL_NAME:
+            a.model_name = name
+        if name != DEFAULT_MODEL_NAME:
+            from . import updater as U
+            about = next((k["about"] for k in U.KNOWN.values() if k["name"] == name), "")
+            spec["note"] = f"{name}" + (f": {about}" if about else "") + " (an older model, still installed for one start)"
+            print(c(f"NOTE: this installation still has the model {name}; KidneyCyst downloads the newer one "
+                    "and uses it from the next start.", "yellow"), flush=True)
     a.checkpoint = a.checkpoint or spec["checkpoint"] or default_checkpoint()
     if a.model != "kc016":
         if a.model_name == DEFAULT_MODEL_NAME:
@@ -657,7 +683,8 @@ def cmd_run(a) -> Path:
 
 def cmd_info(a):
     """One JSON line: what a remote computer offers (used by the app's 'Test connection')."""
-    info = dict(tool="kidneycyst", tool_version=TOOL_VERSION, model_name=DEFAULT_MODEL_NAME, checkpoint=default_checkpoint(),
+    ck, _, name = local_model()
+    info = dict(tool="kidneycyst", tool_version=TOOL_VERSION, model_name=name, checkpoint=ck,
                 host=platform.node(), system=f"{platform.system()} {platform.machine()}")
     try:
         mt = Path(info["checkpoint"]) / "MODEL.txt"

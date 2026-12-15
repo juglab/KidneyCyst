@@ -51,6 +51,10 @@ def export_model(src: Path, dst: Path, folds):
         torch.save({k2: c[k2] for k2 in KEEP if k2 in c}, dst / f"fold_{k}" / "checkpoint_final.pth")
         print(f"fold {k}: {(dst / f'fold_{k}' / 'checkpoint_final.pth').stat().st_size / 1e6:.0f} MB")
     (dst / "MODEL.txt").write_text(f"source: {src}\nfolds: {folds}\ncheckpoint_final.pth slimmed to {KEEP}\n")
+    from kidneycyst import updater as U
+    mid = U.model_id(dst)                     # known models get MODEL_ID, which the self-updating model uses
+    if mid:
+        (dst / "MODEL_ID").write_text(mid + "\n")
 
 
 def fetch_uv(tools: Path):

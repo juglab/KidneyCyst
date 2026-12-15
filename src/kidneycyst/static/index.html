@@ -5,6 +5,7 @@
  <h1>KidneyCyst</h1><p>Pronephros segmentation and area measurement in GFP images of zebrafish larvae.</p></div>
  <div class="toplinks"><a class="helplink" href="#" id="help"><span class="ic" style="--i:url(/static/icons/help.svg)"></span>Help</a></div></div>
 
+<div class="banner upd" id="updM" hidden><span id="updMTxt"></span><span class="row"><button class="primary small" id="updMGo" hidden>Use it now</button><button class="quiet small" id="updMX" aria-label="Close">✕</button></span></div>
 <div class="banner upd" id="upd" hidden><span id="updTxt"></span><span class="row" id="updBtns"><button class="quiet small" id="updNotes">What's new</button><button class="primary small" id="updGo">Update now</button><button class="quiet small" id="updX" hidden aria-label="Close">✕</button></span></div>
 <div class="banner" id="busy" hidden><span id="busyTxt"></span><button class="primary small" id="busyGo">View</button></div>
 
@@ -102,7 +103,22 @@ $('help').onclick=e=>{e.preventDefault();location.href='/help?t='+T};
 setInterval(()=>api('/api/ping',{}),20000);
 // ---------- program updates (GitHub releases; see updater.py)
 let UPD=null;
-async function updCheck(){let u;try{u=await api('/api/update',{})}catch(e){return}UPD=u;
+function modelBanner(m){if(!m)return;let t='';$('updM').classList.remove('warn');$('updMGo').hidden=true;
+ if(m.last){if(m.last.ok)t=`KidneyCyst now uses the new model <b>${esc(m.last.model)}</b>${m.last.about?' ('+esc(m.last.about)+')':''}.`;
+  else{t=esc(m.last.error);$('updM').classList.add('warn')}}
+ else if(m.needed&&m.ready){t=`A new model (<b>${esc(m.wanted)}</b>) is downloaded. KidneyCyst uses it from the next start.`;$('updMGo').hidden=false}
+ else if(m.needed&&m.downloading){t=`Downloading the new model (<b>${esc(m.wanted)}</b>) in the background: ${Math.round(100*m.got/Math.max(1,m.total))}%. You can keep working.`;setTimeout(async()=>{try{modelBanner((await api('/api/update',{peek:true})).model)}catch(e){}},5000)}
+ if(!t){$('updM').hidden=true;return}$('updM').hidden=false;$('updMTxt').innerHTML=t}
+$('updMX').onclick=()=>{$('updM').hidden=true};
+$('updMGo').onclick=async()=>{const r=await api('/api/update',{start:true});if(r.error){$('updMTxt').textContent=r.error;return}
+ $('updMGo').hidden=true;$('updMTxt').textContent='Restarting with the new model…';
+ const poll=async()=>{let s;try{s=await api('/api/update',{status:true})}catch(e){s={}}
+  if(s.error){$('updMTxt').textContent=s.error;$('updM').classList.add('warn');return}
+  if(!(s.done&&s.ok)){setTimeout(poll,800);return}
+  await new Promise(r=>setTimeout(r,3000));
+  for(let i=0;i<120;i++){try{await api('/api/about');location.reload();return}catch(e){}await new Promise(r=>setTimeout(r,1000))}};
+ poll()};
+async function updCheck(){let u;try{u=await api('/api/update',{})}catch(e){return}UPD=u;modelBanner(u.model);
  if(u.last){$('upd').hidden=false;$('updGo').hidden=true;$('updX').hidden=false;          // after an automatic update
   if(u.last.ok){UPD={latest:u.last.to,notes:u.last.notes};$('updTxt').innerHTML=`KidneyCyst was updated to <b>${esc(u.last.to)}</b> (from ${esc(u.last.from)}).`;return}
   $('upd').classList.add('warn');$('updNotes').hidden=true;$('updTxt').textContent=u.last.error;return}

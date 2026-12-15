@@ -3,8 +3,15 @@
 A release (tag vX.Y.Z on github.com/juglab/KidneyCyst) carries two files, made by .github/workflows/release.yml:
   kidneycyst-X.Y.Z-py3-none-any.whl   the program code (a few hundred KB)
   version.json                        {"version", "wheel", "base", "notes"}
-"base" is the installation generation: Python packages, PyTorch and the model. It is BASE below. A release whose base
+"base" is the installation generation: Python packages and PyTorch. It is BASE below. A release whose base
 is newer than the installed one cannot be applied here ("download the new installation" instead).
+
+The model (<install>/model) updates itself too, since 0.3.1 (before, a new model meant a new download; 0.3.0 was BASE 2
+only for that reason, its packages are those of BASE 1). MODEL below names the model this code wants, with a pinned URL
+(a GitHub release of its own, tag model-<id>, never marked "latest") and its sha256. When the installed model is another
+one, background() downloads and checks it into <install>/app/pending_model/, and apply_pending() swaps it in the next
+time the app starts, before anything has loaded a model. Until then the app keeps working with the model it has
+(cli.local_model() reads which one that is).
 
 Two ways in (only for a real installation, never for a dev copy or a test server):
   automatic (default, setting "auto" in ~/.kidneycyst/update_settings.json):
@@ -28,16 +35,28 @@ import tempfile
 import threading
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from . import __version__
 
-BASE = 2                     # bump in a release that needs new Python packages, PyTorch or model (= a new download)
+BASE = 1                     # bump only in a release that needs new Python packages or PyTorch (= a new download)
 REPO = "juglab/KidneyCyst"
 MANIFEST_URL = os.environ.get("KIDNEYCYST_UPDATE_URL") or f"https://github.com/{REPO}/releases/latest/download/version.json"
 CHECK_EVERY_S = 24 * 3600
 
 STATE = dict(running=False, done=False, ok=False, step="", error="", version="")
+
+# the model this version of the program uses (see the module text); KNOWN = models an installation may still have
+MODEL = dict(id="KC016", file="kidneycyst-model-KC016.zip", bytes=237028849,
+             sha256="87051f1f93ee90234bbd9f2cea2657d5c6bb4f1bbb5f295a83e60085dbcbd3a9",
+             url=f"https://github.com/{REPO}/releases/download/model-KC016/kidneycyst-model-KC016.zip")
+KNOWN = {"KC016": dict(name="KC016-p512-250ep-gfp-alldata", folds=["all"],
+                       about="trained on all 1013 outlined images of Runs 1-5 (2 and 3 dpf)"),
+         "KC009": dict(name="KC009-p512-250ep-gfp", folds=[0, 1, 2],
+                       about="3 models trained on Runs 2-4 (2 dpf) only")}
+MODEL_STATE = dict(running=False, error="", got=0)
+MODEL_RETRY_S = 3600
 
 
 def _home_file(name: str) -> Path:
@@ -116,6 +135,7 @@ def check(force: bool = False, consume: bool = True) -> dict:
     f = install_folder()
     res = dict(current=__version__, managed=f is not None, latest="", available=False, needs_download=False, notes="",
                error="", auto=auto_enabled(), pending=_pending_version(f) if f else "", last=None)
+    res["model"] = model_status(f, consume)
     last = _read("update_last.json")
     if last and not last.get("shown"):              # "Updated to X" / "the update to X was undone": shown once
         res["last"] = {k: last.get(k, "") for k in ("ok", "from", "to", "error", "notes")}
@@ -252,6 +272,140 @@ def _pending_version(f: Path) -> str:
         return ""
 
 
+# ---------- the model
+def model_id(folder: Path) -> str:
+    """Which model a model folder holds: MODEL_ID (written since 0.3.1), else read from MODEL.txt (0.1-0.3.0 installs)."""
+    folder = Path(folder)
+    try:
+        return (folder / "MODEL_ID").read_text(encoding="utf-8").strip()
+    except Exception:
+        pass
+    try:
+        t = (folder / "MODEL.txt").read_text(encoding="utf-8")
+    except Exception:
+        return ""
+    if "Dataset505" in t and "'all'" in t:
+        return "KC016"
+    if "Dataset501" in t and "[0, 1, 2]" in t:
+        return "KC009"
+    return ""
+
+
+def _model_url() -> str:
+    return os.environ.get("KIDNEYCYST_MODEL_URL") or MODEL["url"]
+
+
+def _pending_model(f: Path) -> Path:
+    return f / "app" / "pending_model"
+
+
+def model_needed(f: Path) -> bool:
+    return model_id(f / "model") != MODEL["id"]
+
+
+def model_ready(f: Path) -> bool:
+    pm = _pending_model(f)
+    try:
+        return ((pm / "READY").read_text(encoding="utf-8").strip() == MODEL["id"]
+                and model_id(pm / "model") == MODEL["id"] and (pm / "model" / "plans.json").exists())
+    except Exception:
+        return False
+
+
+def _model_ok(d: Path) -> bool:
+    folds = KNOWN.get(MODEL["id"], {}).get("folds") or []
+    return (d / "plans.json").exists() and (d / "dataset.json").exists() and all(
+        (d / f"fold_{k}" / "checkpoint_final.pth").exists() for k in folds)
+
+
+def download_model(f: Path) -> bool:
+    """Download MODEL into app/pending_model/ and check it (size, sha256, contents). Changes nothing else.
+    Returns True when it is ready to be swapped in."""
+    if MODEL_STATE["running"]:
+        return False
+    if not model_needed(f) or model_ready(f):
+        return model_ready(f)
+    MODEL_STATE.update(running=True, error="", got=0)
+    pm = _pending_model(f)
+    try:
+        shutil.rmtree(pm, ignore_errors=True)
+        pm.mkdir(parents=True)
+        z, tmp = pm / MODEL["file"], pm / (MODEL["file"] + ".part")
+        h = hashlib.sha256()
+        req = urllib.request.Request(_model_url(), headers={"User-Agent": f"KidneyCyst/{__version__}"})
+        with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as o:
+            for chunk in iter(lambda: r.read(1 << 20), b""):
+                h.update(chunk)
+                o.write(chunk)
+                MODEL_STATE["got"] += len(chunk)
+        if tmp.stat().st_size != MODEL["bytes"] or h.hexdigest() != MODEL["sha256"]:
+            raise RuntimeError("the downloaded model is damaged (size or checksum does not match)")
+        os.replace(tmp, z)
+        dest = pm / "model"
+        with zipfile.ZipFile(z) as zz:
+            for n in zz.namelist():
+                if n.startswith(("/", "\\")) or ".." in Path(n).parts or ":" in n:
+                    raise RuntimeError(f"unexpected file in the model download: {n}")
+            zz.extractall(dest)
+        z.unlink()
+        if model_id(dest) != MODEL["id"] or not _model_ok(dest):
+            raise RuntimeError("the model download is incomplete")
+        (pm / "READY").write_text(MODEL["id"], encoding="utf-8")
+        return True
+    except Exception as e:
+        MODEL_STATE["error"] = f"{type(e).__name__}: {e}"
+        shutil.rmtree(pm, ignore_errors=True)
+        return False
+    finally:
+        MODEL_STATE["running"] = False
+
+
+def apply_pending_model(f: Path) -> dict | None:
+    """At app start, before any model is loaded: swap a downloaded, checked model in. The old one is deleted only
+    after the new one is in place; on any failure the old one stays."""
+    pm = _pending_model(f)
+    if not pm.exists():
+        return None
+    if not model_needed(f) or not model_ready(f):
+        if not MODEL_STATE["running"]:
+            shutil.rmtree(pm, ignore_errors=True)
+        return None
+    cur, old = f / "model", f / "app" / "old_model"
+    was = model_id(cur)
+    shutil.rmtree(old, ignore_errors=True)
+    try:
+        if cur.exists():
+            os.replace(cur, old)
+        os.replace(pm / "model", cur)
+    except Exception as e:
+        if not cur.exists() and old.exists():
+            os.replace(old, cur)
+        r = dict(ok=False, error=f"The new model could not be put in place ({e}); the previous model is still used.",
+                 t=time.time(), shown=False)
+        _write("model_last.json", r)
+        return r
+    shutil.rmtree(old, ignore_errors=True)
+    shutil.rmtree(pm, ignore_errors=True)
+    r = dict(ok=True, model=MODEL["id"], about=KNOWN.get(MODEL["id"], {}).get("about", ""), was=was, error="",
+             t=time.time(), shown=False)
+    _write("model_last.json", r)
+    return r
+
+
+def model_status(f: Path | None, consume: bool = True) -> dict:
+    res = dict(current=model_id(f / "model") if f else "", wanted=MODEL["id"], needed=False, ready=False,
+               downloading=MODEL_STATE["running"], got=MODEL_STATE["got"], total=MODEL["bytes"],
+               error=MODEL_STATE["error"], about=KNOWN.get(MODEL["id"], {}).get("about", ""), last=None)
+    if f is not None:
+        res.update(needed=model_needed(f), ready=model_ready(f))
+    last = _read("model_last.json")
+    if last and not last.get("shown"):
+        res["last"] = last
+        if consume:
+            _write("model_last.json", dict(last, shown=True))
+    return res
+
+
 def background(job_running=lambda: False):
     """Automatic updates, part 1 (runs in the app): download a newer release into app/pending/. Installs nothing."""
     f = install_folder()
@@ -273,13 +427,25 @@ def background(job_running=lambda: False):
                         (pend / "version.json").write_text(json.dumps(m), encoding="utf-8")
         except Exception:
             pass                                     # offline or GitHub unreachable: try again later, say nothing
-        time.sleep(CHECK_EVERY_S)
+        wait = CHECK_EVERY_S
+        try:
+            if auto_enabled() and model_needed(f) and not model_ready(f) and not download_model(f):
+                wait = MODEL_RETRY_S                 # model download failed (offline?): try again in an hour
+        except Exception:
+            wait = MODEL_RETRY_S
+        time.sleep(wait)
 
 
 def apply_pending() -> dict | None:
     """Automatic updates, part 2: called when the app starts, before the web server. Returns what happened, or None."""
     f = install_folder()
-    if f is None or not auto_enabled():
+    if f is None:
+        return None
+    try:
+        apply_pending_model(f)
+    except Exception:
+        pass
+    if not auto_enabled():
         return None
     pend = _pending_dir(f)
     try:
@@ -304,7 +470,21 @@ def apply_pending() -> dict | None:
 def _update(f: Path):
     app = f / "app"
     try:
-        m = _fetch_manifest(timeout=15)
+        try:
+            m, err = _fetch_manifest(timeout=15), None
+        except Exception as e:
+            m, err = None, e
+        newer = m is not None and int(m.get("base", BASE)) <= BASE and _vt(str(m["version"])) > _vt(__version__)
+        if not newer and model_needed(f):            # no newer program, but the model this version wants
+            if not model_ready(f):
+                STATE["step"] = f"Downloading the new model ({MODEL['bytes'] / 1e6:.0f} MB)…"
+                if not download_model(f):
+                    raise RuntimeError(f"The new model could not be downloaded ({MODEL_STATE['error']}). "
+                                       "The current model is still used.")
+            STATE.update(ok=True, version=__version__, step="New model downloaded. Restarting…")
+            return
+        if m is None:
+            raise err
         if int(m.get("base", BASE)) > BASE:
             raise RuntimeError("This version needs a new download of the installation.")
         if _vt(str(m["version"])) <= _vt(__version__):
